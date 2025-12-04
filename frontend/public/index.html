@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Package Delivery Visualizer</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/grid.css">
+    <link rel="stylesheet" href="../css/controls.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>📦 Package Delivery AI Visualizer</h1>
+            <p>Visualize search algorithms for package delivery optimization</p>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Control Panel -->
+            <aside class="control-panel">
+                <h2>Grid Configuration</h2>
+
+                <div class="form-group">
+                    <label for="gridWidth">Width (m):</label>
+                    <input type="number" id="gridWidth" min="3" max="20" value="8">
+                </div>
+
+                <div class="form-group">
+                    <label for="gridHeight">Height (n):</label>
+                    <input type="number" id="gridHeight" min="w3" max="20" value="8">
+                </div>
+
+                <div class="form-group">
+                    <label for="numStores">Stores:</label>
+                    <input type="number" id="numStores" min="1" max="3" value="1">
+                </div>
+
+                <div class="form-group">
+                    <label for="numPackages">Packages:</label>
+                    <input type="number" id="numPackages" min="1" max="10" value="3">
+                </div>
+
+                <button id="generateBtn" class="btn btn-primary">Generate Grid</button>
+
+                <hr>
+
+                <h2>Search Algorithm</h2>
+
+                <div class="form-group">
+                    <label for="algorithm">Select Algorithm:</label>
+                    <select id="algorithm">
+                        <option value="BF">Breadth-First Search</option>
+                        <option value="DF">Depth-First Search</option>
+                        <option value="ID">Iterative Deepening</option>
+                        <option value="UC">Uniform Cost Search</option>
+                        <option value="GR1">Greedy (Heuristic 1)</option>
+                        <option value="GR2">Greedy (Heuristic 2)</option>
+                        <option value="AS1">A* (Heuristic 1)</option>
+                        <option value="AS2">A* (Heuristic 2)</option>
+                    </select>
+                </div>
+
+                <button id="runBtn" class="btn btn-success" disabled>Run Search</button>
+
+                <hr>
+
+                <div class="legend">
+                    <h3>Legend</h3>
+                    <div class="legend-item">
+                        <div class="cell-preview store"></div>
+                        <span>Store 🏪</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="cell-preview customer"></div>
+                        <span>Customer 🏠</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="cell-preview tunnel"></div>
+                        <span>Tunnel 🚇</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="cell-preview blocked"></div>
+                        <span>Blocked ⛔</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="cell-preview path"></div>
+                        <span>Path 🛤️</span>
+                    </div>
+                </div>
+
+                <hr>
+
+                <h2>Test Grids</h2>
+
+                <button id="testGrid1Btn" class="btn btn-secondary">Load Test Grid 1<br><small>(Simple 5×5)</small></button>
+                <button id="testGrid2Btn" class="btn btn-secondary">Load Test Grid 2<br><small>(6×6 with obstacles)</small></button>
+                <button id="testGrid3Btn" class="btn btn-secondary">Load Test Grid 3<br><small>(Complex 8×8)</small></button>
+
+                <div id="expectedSolution" class="expected-solution" style="display:none;">
+                    <h4>Expected Solution:</h4>
+                    <p id="solutionText"></p>
+                </div>
+
+                <hr>
+
+                <hr>
+
+                <div class="stats">
+                    <h3>Statistics</h3>
+                    <p><strong>Status:</strong> <span id="status">Ready</span></p>
+                    <p><strong>Nodes Expanded:</strong> <span id="nodesExpanded">-</span></p>
+                    <p><strong>Path Cost:</strong> <span id="pathCost">-</span></p>
+                    <p><strong>Time:</strong> <span id="execTime">-</span></p>
+                </div>
+            </aside>
+
+            <!-- Grid Display -->
+            <main class="grid-section">
+                <div class="grid-header">
+                    <h2>City Grid</h2>
+                    <div class="grid-info">
+                        <span id="gridDimensions">No grid generated</span>
+                    </div>
+                </div>
+
+                <div id="gridContainer" class="grid-container">
+                    <div class="empty-state">
+                        <p>👆 Click "Generate Grid" to start</p>
+                    </div>
+                </div>
+
+                <div class="path-info">
+                    <h3>Path Details</h3>
+                    <div id="pathDisplay">No path yet</div>
+                </div>
+
+                <div class="search-visualization" id="searchViz" style="display:none;">
+                    <h3>🔍 Search Process Visualization</h3>
+
+                    <!-- Explored Nodes -->
+                    <div class="viz-section">
+                        <h4>Explored Nodes</h4>
+                        <p id="exploredCount">0 nodes explored</p>
+                        <button id="toggleExplored" class="btn-small">Show on Grid</button>
+                    </div>
+
+                    <!-- Search Tree -->
+                    <div class="viz-section">
+                        <h4>Search Tree Structure</h4>
+                        <div id="treeVisualization" class="tree-container"></div>
+                    </div>
+
+                    <!-- Search Statistics by Depth -->
+                    <div class="viz-section">
+                        <h4>Nodes by Depth</h4>
+                        <canvas id="depthChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="../js/utils.js"></script>
+    <script src="../js/apiService.js"></script>
+    <script src="../js/gridRenderer.js"></script>
+    <script src="../js/pathAnimator.js"></script>
+    <script src="../js/main.js"></script>
+</body>
+</html>

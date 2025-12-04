@@ -1,0 +1,170 @@
+{
+  "name": "package-delivery",
+  "type": "folder",
+  "description": "Top-level project containing backend (Java), frontend (static UI), docs, reports, and test cases.",
+  "children": [
+    {
+      "name": "backend",
+      "type": "folder",
+      "description": "Java backend project with source, tests, libraries, and resources.",
+      "children": [
+        { "name": "bin", "type": "folder", "description": "Compiled binaries or launch scripts (JARs/class files).", "children": [] },
+        { "name": "lib", "type": "folder", "description": "Third-party JARs and runtime dependencies.", "children": [] },
+        { "name": "resources", "type": "folder", "description": "Static resources and configuration files.", "children": [] },
+        {
+          "name": "src",
+          "type": "folder",
+          "description": "Java source code and test files organized by package.",
+          "children": [
+            {
+              "name": "code",
+              "type": "folder",
+              "description": "Main application Java classes.",
+              "children": [
+                { "name": "DeliveryPlanner.java", "type": "file", "description": "Core planner coordinating route planning, constraints, and cost calculations." },
+                { "name": "DeliverySearch.java", "type": "file", "description": "Component for running/configuring searches for delivery routes." },
+                { "name": "GenericSearch.java", "type": "file", "description": "Abstract/base search class defining shared search logic and interfaces." },
+                { "name": "Main.java", "type": "file", "description": "Application entry point; likely starts the HTTP server and initializes services." },
+                { "name": "Node.java", "type": "file", "description": "Data model representing a node in the search graph (grid cell)." },
+                { "name": "State.java", "type": "file", "description": "Representation of a search state (position, cost, parent, etc.)." }
+              ]
+            },
+            {
+              "name": "api",
+              "type": "folder",
+              "description": "HTTP API layer and request handlers.",
+              "children": [
+                { "name": "BaseHandler.java", "type": "file", "description": "Common HTTP handler utilities / base class for handlers." },
+                { "name": "GenerateGridHandler.java", "type": "file", "description": "Handler to generate or return generated grids via API." },
+                { "name": "HealthCheckHandler.java", "type": "file", "description": "Liveness/readiness health-check endpoint." },
+                { "name": "PlanHandler.java", "type": "file", "description": "Endpoint accepting planning requests and returning `PlanResponse`." },
+                { "name": "SearchHandler.java", "type": "file", "description": "Endpoint to perform search operations (search requests/responses)." },
+                { "name": "SimpleHttpServer.java", "type": "file", "description": "Minimal embedded HTTP server wiring routes to handlers." }
+              ]
+            },
+            {
+              "name": "model",
+              "type": "folder",
+              "description": "POJOs and request/response data models.",
+              "children": [
+                { "name": "GridData.java", "type": "file", "description": "Holds grid metadata and cell data (obstacles, dimensions)." },
+                { "name": "PlanRequest.java", "type": "file", "description": "Model for planning requests (start, goals, constraints)." },
+                { "name": "PlanResponse.java", "type": "file", "description": "Response model for planning results (paths, costs)." },
+                { "name": "Point.java", "type": "file", "description": "Simple 2D coordinate representation (x, y)." },
+                { "name": "SearchRequest.java", "type": "file", "description": "Request model for search operations (start, goal, algorithm)." },
+                { "name": "SearchResponse.java", "type": "file", "description": "Search result model (path, visited nodes, metrics)." },
+                { "name": "Tunnel.java", "type": "file", "description": "Model for special grid connections (teleports/tunnels)." }
+              ]
+            },
+            {
+              "name": "search",
+              "type": "folder",
+              "description": "Concrete search algorithm implementations.",
+              "children": [
+                { "name": "AStarSearch.java", "type": "file", "description": "A* search implementation (heuristic-guided shortest path)." },
+                { "name": "BreadthFirstSearch.java", "type": "file", "description": "Breadth-first search for unweighted shortest paths." },
+                { "name": "DepthFirstSearch.java", "type": "file", "description": "Depth-first search implementation (exploration/testing)." },
+                { "name": "UniformCostSearch.java", "type": "file", "description": "Uniform Cost / Dijkstra-like search for weighted graphs." }
+              ]
+            },
+            {
+              "name": "util",
+              "type": "folder",
+              "description": "Utility helpers used by search and planner.",
+              "children": [
+                { "name": "GridGenerator.java", "type": "file", "description": "Generates random or predefined grids for experiments or API." },
+                { "name": "GridParser.java", "type": "file", "description": "Parses grid input (text/JSON) into `GridData`." },
+                { "name": "PathExtractor.java", "type": "file", "description": "Reconstructs path from search results (parent chain)." },
+                { "name": "Visualizer.java", "type": "file", "description": "Produces textual or formatted visualizations of grid/search outputs." }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tests",
+          "type": "folder",
+          "description": "Unit and integration tests for backend logic.",
+          "children": [
+            { "name": "BasicTest.java", "type": "file", "description": "Smoke/functional tests covering core functionality." },
+            { "name": "GridGeneratorTest.java", "type": "file", "description": "Unit tests for `GridGenerator`." },
+            { "name": "SearchTest.java", "type": "file", "description": "Tests verifying search algorithms produce expected paths/metrics." }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "frontend",
+      "type": "folder",
+      "description": "Static web UI for visualizing the grid, running searches, and viewing plans.",
+      "children": [
+        {
+          "name": "assets",
+          "type": "folder",
+          "description": "Static images and icons used by the UI.",
+          "children": [
+            { "name": "icons", "type": "folder", "description": "Icon files.", "children": [] },
+            { "name": "images", "type": "folder", "description": "Image assets.", "children": [] }
+          ]
+        },
+        {
+          "name": "css",
+          "type": "folder",
+          "description": "Stylesheets for the UI.",
+          "children": [
+            { "name": "controls.css", "type": "file", "description": "Styles for UI controls (buttons/forms)." },
+            { "name": "grid.css", "type": "file", "description": "Styles specific to grid rendering (cells/colors)." },
+            { "name": "main.css", "type": "file", "description": "Global layout and theme styles." },
+            { "name": "statistics.css", "type": "file", "description": "Styles for statistics/metrics panels." }
+          ]
+        },
+        {
+          "name": "js",
+          "type": "folder",
+          "description": "Client-side JavaScript modules.",
+          "children": [
+            { "name": "apiService.js", "type": "file", "description": "Module for calling backend API endpoints (grid, search, plan)." },
+            { "name": "gridRenderer.js", "type": "file", "description": "Draws the grid to canvas or DOM." },
+            { "name": "main.js", "type": "file", "description": "Main UI wiring; initializes the page and controls." },
+            { "name": "pathAnimator.js", "type": "file", "description": "Animates traversal of paths on the UI." },
+            { "name": "utils.js", "type": "file", "description": "Shared helper functions for frontend modules." }
+          ]
+        },
+        {
+          "name": "public",
+          "type": "folder",
+          "description": "Static pages to serve.",
+          "children": [
+            { "name": "index.html", "type": "file", "description": "Main application landing page (control panel + grid)." },
+            { "name": "visualizer.html", "type": "file", "description": "Dedicated visualization page that loads the renderer and displays search results." }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "docs",
+      "type": "folder",
+      "description": "Project documentation.",
+      "children": [
+        { "name": "api-documentation.md", "type": "file", "description": "API reference for `SimpleHttpServer` endpoints and schemas." },
+        { "name": "architecture.md", "type": "file", "description": "Architectural overview explaining components and data flow." }
+      ]
+    },
+    {
+      "name": "reports",
+      "type": "folder",
+      "description": "Analysis and performance reports.",
+      "children": [
+        { "name": "performance-analysis.md", "type": "file", "description": "Performance measurements and analysis notes on search algorithms and grid sizes." }
+      ]
+    },
+    {
+      "name": "test-cases",
+      "type": "folder",
+      "description": "Example scenario files used for testing or demos.",
+      "children": [
+        { "name": "test-scenario-1.txt", "type": "file", "description": "Text scenario (grid or start/goal definitions) for testing." },
+        { "name": "test-scenario-2.txt", "type": "file", "description": "Another scenario with different constraints or tunnels." }
+      ]
+    }
+  ]
+}
