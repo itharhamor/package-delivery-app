@@ -8,6 +8,10 @@ import json
 import traceback
 from models import GridData, Point, Tunnel
 from delivery_search import find_path
+from search.multi_bfs import find_multi_truck_path
+from search.multi_dfs import find_multi_truck_path_dfs
+from search.multi_iddfs import find_multi_truck_path_iddfs
+from search.multi_ucs import find_multi_truck_path_ucs
 from util.test_grids import TestGrids
 
 
@@ -235,6 +239,54 @@ def get_test_grid(grid_num):
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/multi-search', methods=['POST'])
+def multi_search():
+    """Run multi-truck search algorithm."""
+    try:
+        data = request.json
+
+        # Parse grid data
+        if 'gridData' not in data:
+            return jsonify({'error': 'Grid data is required'}), 400
+
+        grid_data = parse_grid_data(data['gridData'])
+
+        # Get strategy (default to BFS)
+        strategy = data.get('strategy', 'BF')
+
+        # Validate we have stores and customers
+        if not grid_data.stores:
+            return jsonify({'error': 'At least one store is required'}), 400
+
+        if not grid_data.customers:
+            return jsonify({'error': 'At least one customer is required'}), 400
+
+        print(f"Running multi-truck {strategy} with {len(grid_data.stores)} trucks and {len(grid_data.customers)} customers")
+
+        # Run multi-truck search based on strategy
+        if strategy == 'DF':
+            # Depth-First Search
+            result = find_multi_truck_path_dfs(grid_data, grid_data.stores, grid_data.customers)
+        elif strategy == 'ID':
+            # Iterative Deepening DFS
+            result = find_multi_truck_path_iddfs(grid_data, grid_data.stores, grid_data.customers)
+        elif strategy == 'UC':
+            # Uniform Cost Search
+            result = find_multi_truck_path_ucs(grid_data, grid_data.stores, grid_data.customers)
+        else:
+            # Default to BFS (includes 'BF' and any unrecognized strategies)
+            result = find_multi_truck_path(grid_data, grid_data.stores, grid_data.customers)
+
+        print(f"Multi-truck search completed: success={result.success}, cost={result.cost}, nodes={result.nodes_expanded}")
+
+        return jsonify(result.to_dict()), 200
+
+    except Exception as e:
+        print(f"Error running multi-truck search: {e}")
+        traceback.print_exc()
+        return jsonify({'error': f'Multi-truck search error: {str(e)}'}), 500
+
+
 @app.route('/api/status', methods=['GET'])
 def get_status():
     """Get current system status."""
@@ -262,11 +314,12 @@ def main():
     print("╚════════════════════════════════════════╝")
     print()
     print("Endpoints:")
-    print("  GET  /api/health    - Health check")
-    print("  POST /api/generate  - Generate grid")
-    print("  POST /api/search    - Run search algorithm")
-    print("  GET  /api/testgrid/<n> - Load test grid")
-    print("  GET  /api/status    - Get server status")
+    print("  GET  /api/health         - Health check")
+    print("  POST /api/generate       - Generate grid")
+    print("  POST /api/search         - Run single-truck search algorithm")
+    print("  POST /api/multi-search   - Run multi-truck search algorithm")
+    print("  GET  /api/testgrid/<n>   - Load test grid")
+    print("  GET  /api/status         - Get server status")
     print()
 
     app.run(host='0.0.0.0', port=5000, debug=True)

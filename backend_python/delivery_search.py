@@ -4,7 +4,7 @@ Delivery Search - main search coordination module.
 from typing import List, Dict, Optional
 import time
 from models import GridData, Point, Node
-from search import BreadthFirstSearch, DepthFirstSearch
+from search import BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, UniformCostSearch
 
 
 class SearchResult:
@@ -108,10 +108,10 @@ def _create_search(strategy: str, grid_data: GridData, start: Point, target: Poi
         return BreadthFirstSearch(grid_data, start, target)
     elif strategy_upper in ['DF', 'DFS']:
         return DepthFirstSearch(grid_data, start, target)
-    elif strategy_upper in ['ID', 'IDS']:
-        raise NotImplementedError("Iterative Deepening not yet implemented")
+    elif strategy_upper in ['ID', 'IDS', 'IDDFS']:
+        return IterativeDeepeningSearch(grid_data, start, target)
     elif strategy_upper in ['UC', 'UCS']:
-        raise NotImplementedError("Uniform Cost Search not yet implemented")
+        return UniformCostSearch(grid_data, start, target)
     elif strategy_upper in ['GR1', 'GREEDY']:
         raise NotImplementedError("Greedy 1 not yet implemented")
     elif strategy_upper == 'GR2':
@@ -148,14 +148,11 @@ def find_path(grid_data: GridData, store: Point, customer: Point, strategy: str)
     if result_node is None:
         return SearchResult(None, -1, search.get_nodes_expanded(), execution_time_ms, None, None)
 
-    # Get visualization data if BFS or DFS
+    # Get visualization data for all search types that support it
     explored_positions = None
     tree_data = None
 
-    if isinstance(search, BreadthFirstSearch):
-        explored_positions = search.get_explored_positions()
-        tree_data = _build_tree_data(search.get_search_tree())
-    elif isinstance(search, DepthFirstSearch):
+    if isinstance(search, (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, UniformCostSearch)):
         explored_positions = search.get_explored_positions()
         tree_data = _build_tree_data(search.get_search_tree())
 

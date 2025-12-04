@@ -30,8 +30,9 @@ const gridRenderer = {
         document.getElementById('gridDimensions').textContent = 
             `${gridData.m} × ${gridData.n} grid | ${gridData.stores.length} stores | ${gridData.customers.length} customers`;
         
-        // Enable run button
+        // Enable run buttons
         document.getElementById('runBtn').disabled = false;
+        document.getElementById('runMultiTruckBtn').disabled = false;
     },
 
     /**

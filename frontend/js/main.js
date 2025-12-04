@@ -32,6 +32,9 @@ function setupEventListeners() {
     // Run Search button
     document.getElementById('runBtn').addEventListener('click', handleRunSearch);
 
+    // Run Multi-Truck button
+    document.getElementById('runMultiTruckBtn').addEventListener('click', handleRunMultiTruck);
+
     // Test grid buttons
     document.getElementById('testGrid1Btn').addEventListener('click', () => handleLoadTestGrid(1));
     document.getElementById('testGrid2Btn').addEventListener('click', () => handleLoadTestGrid(2));
@@ -197,6 +200,100 @@ function updateStatus(message, type = '') {
     if (type) {
         statusElement.classList.add(type);
     }
+}
+
+/**
+ * Handle Run Multi-Truck button click
+ */
+async function handleRunMultiTruck() {
+    if (!currentGridData) {
+        alert('Please generate a grid first!');
+        return;
+    }
+
+    try {
+        updateStatus('Running multi-truck search...', 'running');
+
+        // Number of trucks equals number of stores (one truck per store)
+        const numTrucks = currentGridData.stores.length;
+
+        // Get selected algorithm
+        const strategy = document.getElementById('algorithm').value;
+
+        const startTime = performance.now();
+
+        // Call API
+        const result = await apiService.runMultiTruckSearch(currentGridData, numTrucks, strategy);
+
+        const endTime = performance.now();
+        const executionTime = Math.round(endTime - startTime);
+
+        // Display results
+        displayMultiTruckResults(result, executionTime);
+
+        updateStatus('✅ Multi-truck search completed', 'success');
+
+    } catch (error) {
+        console.error('Error:', error);
+        updateStatus('❌ Error running multi-truck search: ' + error.message, 'error');
+        alert('Failed to run multi-truck search!\n\n' + error.message);
+    }
+}
+
+/**
+ * Display multi-truck search results
+ */
+function displayMultiTruckResults(result, executionTime) {
+    // Update statistics
+    document.getElementById('nodesExpanded').textContent = result.nodesExpanded || 0;
+    document.getElementById('pathCost').textContent = result.totalCost || result.cost || 0;
+    document.getElementById('execTime').textContent = executionTime + 'ms';
+
+    // Check if solution was found
+    if (!result.success || !result.truckPaths || result.truckPaths.length === 0) {
+        document.getElementById('pathDisplay').textContent = `No solution found\n\nNodes Expanded: ${result.nodesExpanded}\n${result.message || ''}`;
+        return;
+    }
+
+    // Display truck paths
+    let pathText = `Multi-Truck Solution (${result.numTrucks || result.truckPaths.length} trucks):\n\n`;
+    pathText += `Total Cost: ${result.totalCost || result.cost}\n`;
+    pathText += `Nodes Expanded: ${result.nodesExpanded}\n\n`;
+
+    result.truckPaths.forEach((truckPath, idx) => {
+        pathText += `🚚 Truck ${idx + 1}:\n`;
+        pathText += `  Home: Store ${truckPath.homeIndex}\n`;
+        pathText += `  Path: ${truckPath.path.join(' → ')}\n`;
+        pathText += `  Cost: ${truckPath.cost}\n\n`;
+    });
+
+    // Visualize all truck paths on grid
+    gridRenderer.render(currentGridData);
+    visualizeMultiTruckPaths(result.truckPaths);
+
+    document.getElementById('pathDisplay').textContent = pathText;
+}
+
+/**
+ * Visualize multiple truck paths on the grid
+ */
+function visualizeMultiTruckPaths(truckPaths) {
+    const colors = ['#3498db', '#e74c3c', '#2ecc71', '#f39c12', '#9b59b6'];
+
+    truckPaths.forEach((truckPath, idx) => {
+        const color = colors[idx % colors.length];
+        
+        truckPath.path.forEach(pointStr => {
+            const [x, y] = pointStr.split(',').map(Number);
+            const cell = document.querySelector(`.cell[data-x="${x}"][data-y="${y}"]`);
+            
+            if (cell && !cell.classList.contains('store') && !cell.classList.contains('customer')) {
+                cell.classList.add('path');
+                cell.style.backgroundColor = color;
+                cell.textContent = `T${idx + 1}`;
+            }
+        });
+    });
 }
 
 /**

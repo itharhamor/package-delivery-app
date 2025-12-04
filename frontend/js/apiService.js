@@ -119,6 +119,37 @@ const apiService = {
     },
 
     /**
+     * Run multi-truck search algorithm
+     */
+    async runMultiTruckSearch(gridData, numTrucks, strategy) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/multi-search`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    gridData: gridData,
+                    numTrucks: numTrucks,
+                    strategy: strategy
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log('Multi-truck search completed:', data);
+            return data;
+
+        } catch (error) {
+            console.error('Error running multi-truck search:', error);
+            throw error;
+        }
+    },
+
+    /**
      * Health check - test if backend is running
      */
     async healthCheck() {
