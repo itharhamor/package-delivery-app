@@ -339,6 +339,23 @@ async function displayMultiTruckResults(result, executionTime) {
 
     // Display truck paths
     let pathText = `Multi-Truck Solution (${result.numTrucks || result.truckPaths.length} trucks):\n\n`;
+    
+    // Show selected strategy if AUTO was used
+    if (result.selectedStrategy) {
+        const strategyNames = {
+            'BF': 'Breadth-First Search',
+            'DF': 'Depth-First Search',
+            'ID': 'Iterative Deepening',
+            'UC': 'Uniform Cost Search',
+            'GR1': 'Greedy (Heuristic 1)',
+            'GR2': 'Greedy (Heuristic 2)',
+            'AS1': 'A* (Heuristic 1)',
+            'AS2': 'A* (Heuristic 2)'
+        };
+        const strategyName = strategyNames[result.selectedStrategy] || result.selectedStrategy;
+        pathText += `🤖 Selected Strategy: ${strategyName} (${result.selectedStrategy})\n`;
+    }
+    
     pathText += `Total Cost: ${result.totalCost || result.cost}\n`;
     pathText += `Nodes Expanded: ${result.nodesExpanded}\n\n`;
 

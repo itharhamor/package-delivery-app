@@ -9,6 +9,9 @@ from search import (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSear
                     UniformCostSearch, GreedySearch1, GreedySearch2, 
                     AStarSearch1, AStarSearch2)
 
+# Available search strategies for AUTO mode
+AVAILABLE_STRATEGIES = ['BF', 'DF', 'ID', 'UC', 'GR1', 'GR2', 'AS1', 'AS2']
+
 
 class SearchResult:
     """Encapsulates search results."""
@@ -430,6 +433,111 @@ def assign_trucks_to_customers(grid_data: GridData, stores: List[Point], custome
         return _greedy_assignment(cost_matrix, num_stores, num_customers)
 
 
+def evaluate_strategy_cost(grid_data: GridData, stores: List[Point], customers: List[Point], strategy: str) -> Tuple[str, float, List[Tuple[int, int]]]:
+    """
+    Evaluate a strategy by computing total cost of truck-customer assignments.
+    
+    Args:
+        grid_data: Grid data
+        stores: List of store locations
+        customers: List of customer locations
+        strategy: Search strategy to evaluate
+        
+    Returns:
+        Tuple of (strategy, total_cost, assignments)
+        - strategy: The strategy that was evaluated
+        - total_cost: Sum of all assignment costs (float('inf') if no valid assignments)
+        - assignments: List of (store_idx, customer_idx) tuples
+    """
+    try:
+        # Get assignments for this strategy
+        assignments = assign_trucks_to_customers(grid_data, stores, customers, strategy)
+        
+        if not assignments:
+            return (strategy, float('inf'), [])
+        
+        # Compute total cost by summing costs of all assignments
+        total_cost = 0.0
+        for store_idx, customer_idx in assignments:
+            store = stores[store_idx]
+            customer = customers[customer_idx]
+            
+            # Get path cost for this assignment
+            path_result = path(grid_data, store, customer, strategy)
+            parts = path_result.split(';')
+            
+            if len(parts) >= 2:
+                try:
+                    cost = int(parts[1])
+                    if cost < 0:  # No path found
+                        return (strategy, float('inf'), assignments)
+                    total_cost += cost
+                except ValueError:
+                    return (strategy, float('inf'), assignments)
+            else:
+                return (strategy, float('inf'), assignments)
+        
+        return (strategy, total_cost, assignments)
+    
+    except Exception as e:
+        print(f"Error evaluating strategy {strategy}: {e}")
+        return (strategy, float('inf'), [])
+
+
+def select_best_strategy(grid_data: GridData, stores: List[Point], customers: List[Point]) -> str:
+    """
+    Select the best strategy by evaluating all available strategies and choosing the one with minimum cost.
+    
+    Args:
+        grid_data: Grid data
+        stores: List of store locations
+        customers: List of customer locations
+        
+    Returns:
+        The strategy name (from AVAILABLE_STRATEGIES) that produces minimum total cost.
+        Returns 'BF' (BFS) as fallback if all strategies fail.
+    """
+    if not customers:
+        return 'BF'  # Default fallback
+    
+    # Evaluate all strategies concurrently
+    results = []
+    
+    with ThreadPoolExecutor(max_workers=min(len(AVAILABLE_STRATEGIES), 8)) as executor:
+        # Submit all strategy evaluations
+        future_to_strategy = {
+            executor.submit(evaluate_strategy_cost, grid_data, stores, customers, strategy): strategy
+            for strategy in AVAILABLE_STRATEGIES
+        }
+        
+        # Collect results as they complete
+        for future in as_completed(future_to_strategy):
+            strategy = future_to_strategy[future]
+            try:
+                result = future.result()
+                results.append(result)
+            except Exception as e:
+                print(f"Error evaluating strategy {strategy}: {e}")
+                results.append((strategy, float('inf'), []))
+    
+    # Find strategy with minimum cost
+    best_strategy = 'BF'  # Default fallback
+    best_cost = float('inf')
+    
+    for strategy, total_cost, assignments in results:
+        if total_cost < best_cost:
+            best_cost = total_cost
+            best_strategy = strategy
+    
+    # If all strategies failed (all costs are infinity), return default
+    if best_cost == float('inf'):
+        print("Warning: All strategies failed, defaulting to BF")
+        return 'BF'
+    
+    print(f"AUTO strategy selected: {best_strategy} with total cost: {best_cost}")
+    return best_strategy
+
+
 def _greedy_assignment(cost_matrix: List[List[float]], num_stores: int, num_customers: int) -> List[Tuple[int, int]]:
     """
     Greedy assignment: assign each customer to the truck with lowest cost.
@@ -516,19 +624,21 @@ def _print_grid_visualization(grid_data: GridData, stores: List[Point], customer
     print()
 
 
-def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False) -> str:
+def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False) -> Tuple[str, str]:
     """
     Find the final plan including which truck will deliver which products.
     
     Args:
         initialState: String with format "m;n;P;S;CustomerX_1,CustomerY_1,...;TunnelX_1,TunnelY_1,..."
         traffic: String with format "SrcX_1,SrcY_1,DstX_1,DstY_1,Traffic_1;..."
-        strategy: Search strategy (BF, DF, ID, UC, GR1, GR2, AS1, AS2)
+        strategy: Search strategy (BF, DF, ID, UC, GR1, GR2, AS1, AS2, AUTO)
         visualize: If True, print grid visualization to console
         
     Returns:
-        String showing pairs of (store, destination) and path output for each trip.
-        Format: "(store_idx,customer_idx);plan;cost;nodesExpanded" per line
+        Tuple of (plan_output, selected_strategy) where:
+        - plan_output: String showing pairs of (store, destination) and path output for each trip.
+          Format: "(store_idx,customer_idx);plan;cost;nodesExpanded" per line
+        - selected_strategy: The strategy that was used (same as input if not AUTO, or selected strategy if AUTO)
     """
     # Parse inputs
     m, n, P, S, stores_list, customers, tunnels = parse_initial_state(initialState)
@@ -569,14 +679,24 @@ def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False
     
     grid_data.stores = stores
     
+    # Handle AUTO strategy: select best strategy automatically
+    selected_strategy = strategy
+    if strategy.upper() == 'AUTO':
+        if visualize:
+            print(f"\n=== AUTO Strategy: Evaluating all strategies ===")
+        selected_strategy = select_best_strategy(grid_data, stores, customers)
+        if visualize:
+            print(f"Selected strategy: {selected_strategy}")
+    
     if visualize:
         print(f"\n=== Planning with {S} trucks and {P} customers ===")
+        print(f"Strategy: {selected_strategy}")
         print(f"Stores: {stores}")
         print(f"Customers: {customers}")
         _print_grid_visualization(grid_data, stores, customers)
     
-    # Find optimal truck-customer assignments
-    assignments = assign_trucks_to_customers(grid_data, stores, customers, strategy)
+    # Find optimal truck-customer assignments using selected strategy
+    assignments = assign_trucks_to_customers(grid_data, stores, customers, selected_strategy)
     
     if not assignments:
         return ""
@@ -588,7 +708,7 @@ def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False
         customer = customers[customer_idx]
         
         # Get path for this assignment
-        path_result = path(grid_data, store, customer, strategy)
+        path_result = path(grid_data, store, customer, selected_strategy)
         
         # Format: "(store_idx,customer_idx);plan;cost;nodesExpanded"
         output_line = f"({store_idx},{customer_idx});{path_result}"
@@ -646,5 +766,6 @@ def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False
         print("\n=== Plan Complete ===")
     
     # Join all lines with newlines
-    return "\n".join(output_lines)
+    plan_output = "\n".join(output_lines)
+    return (plan_output, selected_strategy)
 
