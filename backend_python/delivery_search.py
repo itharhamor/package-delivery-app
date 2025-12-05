@@ -3,6 +3,7 @@ Delivery Search - main search coordination module.
 """
 from typing import List, Dict, Optional, Tuple
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from models import GridData, Point, Node, Tunnel
 from search import (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, 
                     UniformCostSearch, GreedySearch1, GreedySearch2, 
@@ -337,26 +338,48 @@ def assign_trucks_to_customers(grid_data: GridData, stores: List[Point], custome
     if num_customers == 0:
         return []
     
-    # Compute cost matrix: cost[i][j] = cost for truck i to deliver to customer j
-    cost_matrix = []
-    for store_idx, store in enumerate(stores):
-        row = []
-        for customer_idx, customer in enumerate(customers):
-            # Get path cost for this truck-customer pair
-            path_result = path(grid_data, store, customer, strategy)
-            # Parse cost from "plan;cost;nodesExpanded"
-            parts = path_result.split(';')
-            if len(parts) >= 2:
-                try:
-                    cost = int(parts[1])
-                    if cost < 0:  # No path found
-                        cost = float('inf')
-                except ValueError:
+    # Helper function to compute path cost for a single store-customer pair
+    def compute_path_cost(args):
+        store_idx, store, customer_idx, customer = args
+        path_result = path(grid_data, store, customer, strategy)
+        # Parse cost from "plan;cost;nodesExpanded"
+        parts = path_result.split(';')
+        if len(parts) >= 2:
+            try:
+                cost = int(parts[1])
+                if cost < 0:  # No path found
                     cost = float('inf')
-            else:
+            except ValueError:
                 cost = float('inf')
-            row.append(cost)
-        cost_matrix.append(row)
+        else:
+            cost = float('inf')
+        return (store_idx, customer_idx, cost)
+    
+    # Compute cost matrix concurrently: cost[i][j] = cost for truck i to deliver to customer j
+    # Create all task arguments
+    tasks = [
+        (store_idx, store, customer_idx, customer)
+        for store_idx, store in enumerate(stores)
+        for customer_idx, customer in enumerate(customers)
+    ]
+    
+    # Initialize cost matrix with infinity
+    cost_matrix = [[float('inf') for _ in range(num_customers)] for _ in range(num_stores)]
+    
+    # Execute path computations concurrently
+    with ThreadPoolExecutor(max_workers=min(len(tasks), 16)) as executor:
+        # Submit all tasks
+        future_to_task = {executor.submit(compute_path_cost, task): task for task in tasks}
+        
+        # Collect results as they complete
+        for future in as_completed(future_to_task):
+            try:
+                store_idx, customer_idx, cost = future.result()
+                cost_matrix[store_idx][customer_idx] = cost
+            except Exception as e:
+                # If computation fails, cost remains infinity
+                print(f"Error computing path cost: {e}")
+                pass
     
     # For small instances, use exhaustive search to find optimal assignment
     # For larger instances, use greedy assignment
@@ -558,26 +581,21 @@ def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False
     if not assignments:
         return ""
     
-    # Build output string
-    output_lines = []
-    truck_positions = {i: store for i, store in enumerate(stores)}
-    
-    for store_idx, customer_idx in assignments:
+    # Helper function to compute path for a single assignment
+    def compute_assignment_path(assignment):
+        store_idx, customer_idx = assignment
         store = stores[store_idx]
         customer = customers[customer_idx]
-        
-        if visualize:
-            print(f"\nTruck {store_idx} delivering to Customer {customer_idx}")
-            print(f"  From: {store} To: {customer}")
         
         # Get path for this assignment
         path_result = path(grid_data, store, customer, strategy)
         
         # Format: "(store_idx,customer_idx);plan;cost;nodesExpanded"
         output_line = f"({store_idx},{customer_idx});{path_result}"
-        output_lines.append(output_line)
         
         if visualize:
+            print(f"\nTruck {store_idx} delivering to Customer {customer_idx}")
+            print(f"  From: {store} To: {customer}")
             # Parse and display path
             parts = path_result.split(';')
             if len(parts) >= 1:
@@ -587,14 +605,42 @@ def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False
                     print(f"  Path: {len(actions)} actions")
                     for step, action in enumerate(actions, 1):
                         print(f"    Step {step}: {action}")
-                        # Update truck position for visualization
-                        # (simplified - would need to actually track position)
             if len(parts) >= 2:
                 cost = parts[1]
                 print(f"  Cost: {cost}")
             if len(parts) >= 3:
                 nodes = parts[2]
                 print(f"  Nodes Expanded: {nodes}")
+        
+        return output_line
+    
+    # Build output string concurrently
+    output_lines = []
+    
+    # Execute path computations concurrently for all assignments
+    with ThreadPoolExecutor(max_workers=min(len(assignments), 16)) as executor:
+        # Submit all tasks
+        future_to_assignment = {
+            executor.submit(compute_assignment_path, assignment): assignment
+            for assignment in assignments
+        }
+        
+        # Collect results in order (maintain assignment order)
+        results = {}
+        for future in as_completed(future_to_assignment):
+            assignment = future_to_assignment[future]
+            try:
+                output_line = future.result()
+                results[assignment] = output_line
+            except Exception as e:
+                print(f"Error computing path for assignment {assignment}: {e}")
+                # Create error output line
+                store_idx, customer_idx = assignment
+                results[assignment] = f"({store_idx},{customer_idx});;-1;0"
+        
+        # Reconstruct output in assignment order
+        for assignment in assignments:
+            output_lines.append(results[assignment])
     
     if visualize:
         print("\n=== Plan Complete ===")
