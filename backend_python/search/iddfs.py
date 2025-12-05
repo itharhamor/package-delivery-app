@@ -81,7 +81,7 @@ class IterativeDeepeningSearch(GenericSearch):
             state = node.state
             
             # Create state key for visited check
-            state_key = (state.position.x, state.position.y, state.has_package)
+            state_key = (state.position.x, state.position.y)
             
             # Skip if already visited in this iteration
             if state_key in visited:
@@ -102,10 +102,9 @@ class IterativeDeepeningSearch(GenericSearch):
                 continue
 
             # Expand successors
-            for successor in self.get_successors(node):
+            for successor in self.expand(node):
                 successor_state = successor.state
-                successor_key = (successor_state.position.x, successor_state.position.y, 
-                               successor_state.has_package)
+                successor_key = (successor_state.position.x, successor_state.position.y)
                 
                 # Add to stack for exploration (depth + 1)
                 stack.append((successor, depth + 1))

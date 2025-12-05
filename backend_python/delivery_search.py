@@ -1,10 +1,12 @@
 """
 Delivery Search - main search coordination module.
 """
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 import time
-from models import GridData, Point, Node
-from search import BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, UniformCostSearch
+from models import GridData, Point, Node, Tunnel
+from search import (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, 
+                    UniformCostSearch, GreedySearch1, GreedySearch2, 
+                    AStarSearch1, AStarSearch2)
 
 
 class SearchResult:
@@ -45,6 +47,104 @@ class SearchResult:
             'exploredPositions': [{'x': p.x, 'y': p.y} for p in self.explored_positions],
             'treeData': self.tree_data
         }
+
+
+def parse_initial_state(initialState: str) -> Tuple[int, int, int, int, List[Point], List[Point], List[Tunnel]]:
+    """
+    Parse initialState string to extract grid parameters.
+    
+    Format: "m;n;P;S;CustomerX_1,CustomerY_1,CustomerX_2,CustomerY_2,...;TunnelX_1,TunnelY_1,TunnelX_2,TunnelY_2,..."
+    
+    Args:
+        initialState: String containing grid parameters
+        
+    Returns:
+        Tuple of (m, n, P, S, stores, customers, tunnels)
+        Note: stores list will be empty - need to be determined separately
+    """
+    parts = initialState.split(';')
+    
+    if len(parts) < 4:
+        raise ValueError(f"Invalid initialState format: expected at least 4 parts, got {len(parts)}")
+    
+    m = int(parts[0])
+    n = int(parts[1])
+    P = int(parts[2])
+    S = int(parts[3])
+    
+    customers = []
+    tunnels = []
+    
+    # Parse customers (if provided)
+    if len(parts) > 4 and parts[4]:
+        customer_str = parts[4]
+        customer_coords = customer_str.split(',')
+        if len(customer_coords) % 2 != 0:
+            raise ValueError(f"Invalid customer coordinates: expected pairs, got {len(customer_coords)} values")
+        for i in range(0, len(customer_coords), 2):
+            x = int(customer_coords[i])
+            y = int(customer_coords[i + 1])
+            customers.append(Point(x, y))
+    
+    # Parse tunnels (if provided)
+    if len(parts) > 5 and parts[5]:
+        tunnel_str = parts[5]
+        tunnel_coords = tunnel_str.split(',')
+        if len(tunnel_coords) % 4 != 0:
+            raise ValueError(f"Invalid tunnel coordinates: expected quadruples, got {len(tunnel_coords)} values")
+        for i in range(0, len(tunnel_coords), 4):
+            x1 = int(tunnel_coords[i])
+            y1 = int(tunnel_coords[i + 1])
+            x2 = int(tunnel_coords[i + 2])
+            y2 = int(tunnel_coords[i + 3])
+            tunnels.append(Tunnel(Point(x1, y1), Point(x2, y2)))
+    
+    # Stores are not in initialState - will need to be determined separately
+    stores = []
+    
+    return (m, n, P, S, stores, customers, tunnels)
+
+
+def parse_traffic(traffic_str: str) -> Dict[Tuple[Point, Point], int]:
+    """
+    Parse traffic string to extract edge costs.
+    
+    Format: "SrcX_1,SrcY_1,DstX_1,DstY_1,Traffic_1;SrcX_2,SrcY_2,DstX_2,DstY_2,Traffic_2;..."
+    
+    Args:
+        traffic_str: String containing traffic information
+        
+    Returns:
+        Dictionary mapping (from_point, to_point) -> traffic level
+        Traffic level 0 indicates blocked road
+    """
+    traffic_dict = {}
+    
+    if not traffic_str or not traffic_str.strip():
+        return traffic_dict
+    
+    segments = traffic_str.split(';')
+    
+    for segment in segments:
+        if not segment.strip():
+            continue
+        
+        coords = segment.split(',')
+        if len(coords) != 5:
+            raise ValueError(f"Invalid traffic segment: expected 5 values, got {len(coords)}")
+        
+        src_x = int(coords[0])
+        src_y = int(coords[1])
+        dst_x = int(coords[2])
+        dst_y = int(coords[3])
+        traffic_level = int(coords[4])
+        
+        from_point = Point(src_x, src_y)
+        to_point = Point(dst_x, dst_y)
+        
+        traffic_dict[(from_point, to_point)] = traffic_level
+    
+    return traffic_dict
 
 
 def _log_edge_traffic(grid: GridData, x1: int, y1: int, x2: int, y2: int):
@@ -112,16 +212,48 @@ def _create_search(strategy: str, grid_data: GridData, start: Point, target: Poi
         return IterativeDeepeningSearch(grid_data, start, target)
     elif strategy_upper in ['UC', 'UCS']:
         return UniformCostSearch(grid_data, start, target)
-    elif strategy_upper in ['GR1', 'GREEDY']:
-        raise NotImplementedError("Greedy 1 not yet implemented")
+    elif strategy_upper == 'GR1':
+        return GreedySearch1(grid_data, start, target)
     elif strategy_upper == 'GR2':
-        raise NotImplementedError("Greedy 2 not yet implemented")
+        return GreedySearch2(grid_data, start, target)
     elif strategy_upper in ['AS1', 'ASTAR', 'A*']:
-        raise NotImplementedError("A* 1 not yet implemented")
+        return AStarSearch1(grid_data, start, target)
     elif strategy_upper == 'AS2':
-        raise NotImplementedError("A* 2 not yet implemented")
+        return AStarSearch2(grid_data, start, target)
     else:
         raise ValueError(f"Unknown strategy: {strategy}")
+
+
+def path(grid_data: GridData, store: Point, customer: Point, strategy: str) -> str:
+    """
+    Find a path from store to customer using specified search algorithm.
+    Returns string format: "plan;cost;nodesExpanded"
+
+    Args:
+        grid_data: Grid data
+        store: Store location
+        customer: Customer location
+        strategy: Search strategy name
+
+    Returns:
+        String in format "plan;cost;nodesExpanded" where:
+        - plan: comma-separated actions (e.g., "up,down,left,up,tunnel,right")
+        - cost: total path cost (integer)
+        - nodesExpanded: number of nodes expanded (integer)
+    """
+    search = _create_search(strategy, grid_data, store, customer)
+
+    result_node = search.search()
+
+    if result_node is None:
+        return ";-1;0"
+
+    # Get path actions as comma-separated string
+    actions = result_node.get_path_actions()
+    plan = ",".join(actions) if actions else ""
+
+    # Format: plan;cost;nodesExpanded
+    return f"{plan};{result_node.path_cost};{search.get_nodes_expanded()}"
 
 
 def find_path(grid_data: GridData, store: Point, customer: Point, strategy: str) -> SearchResult:
@@ -152,7 +284,9 @@ def find_path(grid_data: GridData, store: Point, customer: Point, strategy: str)
     explored_positions = None
     tree_data = None
 
-    if isinstance(search, (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, UniformCostSearch)):
+    if isinstance(search, (BreadthFirstSearch, DepthFirstSearch, IterativeDeepeningSearch, 
+                          UniformCostSearch, GreedySearch1, GreedySearch2, 
+                          AStarSearch1, AStarSearch2)):
         explored_positions = search.get_explored_positions()
         tree_data = _build_tree_data(search.get_search_tree())
 
@@ -164,4 +298,289 @@ def find_path(grid_data: GridData, store: Point, customer: Point, strategy: str)
         explored_positions,
         tree_data
     )
+
+
+def assign_trucks_to_customers(grid_data: GridData, stores: List[Point], customers: List[Point], strategy: str) -> List[Tuple[int, int]]:
+    """
+    Find optimal assignment of trucks to customers to minimize total cost.
+    
+    Args:
+        grid_data: Grid data
+        stores: List of store locations (truck starting points)
+        customers: List of customer locations
+        strategy: Search strategy to use
+        
+    Returns:
+        List of (store_index, customer_index) tuples representing assignments
+    """
+    num_stores = len(stores)
+    num_customers = len(customers)
+    
+    if num_customers == 0:
+        return []
+    
+    # Compute cost matrix: cost[i][j] = cost for truck i to deliver to customer j
+    cost_matrix = []
+    for store_idx, store in enumerate(stores):
+        row = []
+        for customer_idx, customer in enumerate(customers):
+            # Get path cost for this truck-customer pair
+            path_result = path(grid_data, store, customer, strategy)
+            # Parse cost from "plan;cost;nodesExpanded"
+            parts = path_result.split(';')
+            if len(parts) >= 2:
+                try:
+                    cost = int(parts[1])
+                    if cost < 0:  # No path found
+                        cost = float('inf')
+                except ValueError:
+                    cost = float('inf')
+            else:
+                cost = float('inf')
+            row.append(cost)
+        cost_matrix.append(row)
+    
+    # For small instances, use exhaustive search to find optimal assignment
+    # For larger instances, use greedy assignment
+    if num_stores <= 3 and num_customers <= 10:
+        # Try all possible assignments (each customer assigned to one truck)
+        # Since trucks can make multiple deliveries, we need to find the assignment
+        # that minimizes total cost
+        
+        # Generate all possible assignments
+        # Each customer can be assigned to any truck
+        # We'll use a recursive approach to try all combinations
+        best_assignment = None
+        best_cost = float('inf')
+        
+        def try_assignments(remaining_customers: List[int], current_assignment: List[Tuple[int, int]], current_cost: float):
+            nonlocal best_assignment, best_cost
+            
+            if not remaining_customers:
+                # All customers assigned
+                if current_cost < best_cost:
+                    best_cost = current_cost
+                    best_assignment = current_assignment.copy()
+                return
+            
+            customer_idx = remaining_customers[0]
+            remaining = remaining_customers[1:]
+            
+            # Try assigning this customer to each truck
+            for store_idx in range(num_stores):
+                cost = cost_matrix[store_idx][customer_idx]
+                if cost == float('inf'):
+                    continue  # Skip if no path
+                
+                new_assignment = current_assignment + [(store_idx, customer_idx)]
+                new_cost = current_cost + cost
+                
+                try_assignments(remaining, new_assignment, new_cost)
+        
+        try_assignments(list(range(num_customers)), [], 0.0)
+        
+        if best_assignment is None:
+            # Fallback: greedy assignment
+            return _greedy_assignment(cost_matrix, num_stores, num_customers)
+        
+        return best_assignment
+    else:
+        # Use greedy assignment for larger instances
+        return _greedy_assignment(cost_matrix, num_stores, num_customers)
+
+
+def _greedy_assignment(cost_matrix: List[List[float]], num_stores: int, num_customers: int) -> List[Tuple[int, int]]:
+    """
+    Greedy assignment: assign each customer to the truck with lowest cost.
+    
+    Args:
+        cost_matrix: cost_matrix[i][j] = cost for truck i to deliver to customer j
+        num_stores: Number of stores/trucks
+        num_customers: Number of customers
+        
+    Returns:
+        List of (store_index, customer_index) tuples
+    """
+    assignments = []
+    assigned_customers = set()
+    
+    # Sort all (store, customer) pairs by cost
+    pairs = []
+    for store_idx in range(num_stores):
+        for customer_idx in range(num_customers):
+            cost = cost_matrix[store_idx][customer_idx]
+            if cost != float('inf'):
+                pairs.append((cost, store_idx, customer_idx))
+    
+    # Sort by cost
+    pairs.sort()
+    
+    # Greedily assign customers to trucks
+    for cost, store_idx, customer_idx in pairs:
+        if customer_idx not in assigned_customers:
+            assignments.append((store_idx, customer_idx))
+            assigned_customers.add(customer_idx)
+    
+    return assignments
+
+
+def _print_grid_visualization(grid_data: GridData, stores: List[Point], customers: List[Point], 
+                              truck_positions: Dict[int, Point] = None):
+    """
+    Print grid visualization to console.
+    
+    Args:
+        grid_data: Grid data
+        stores: List of store locations
+        customers: List of customer locations
+        truck_positions: Optional dict mapping truck index to current position
+    """
+    if truck_positions is None:
+        truck_positions = {}
+    
+    print("\nGrid Visualization:")
+    print("  ", end="")
+    for x in range(grid_data.m):
+        print(f"{x:2}", end="")
+    print()
+    
+    for y in range(grid_data.n - 1, -1, -1):
+        print(f"{y:2}", end="")
+        for x in range(grid_data.m):
+            pos = Point(x, y)
+            symbol = "."
+            
+            # Check if it's a store
+            for store_idx, store in enumerate(stores):
+                if pos == store:
+                    symbol = f"S{store_idx}"
+                    break
+            
+            # Check if it's a customer
+            if symbol == ".":
+                for customer_idx, customer in enumerate(customers):
+                    if pos == customer:
+                        symbol = f"C{customer_idx}"
+                        break
+            
+            # Check if truck is here
+            if symbol == ".":
+                for truck_idx, truck_pos in truck_positions.items():
+                    if pos == truck_pos:
+                        symbol = f"T{truck_idx}"
+                        break
+            
+            print(f"{symbol:>3}", end="")
+        print()
+    print()
+
+
+def plan(initialState: str, traffic: str, strategy: str, visualize: bool = False) -> str:
+    """
+    Find the final plan including which truck will deliver which products.
+    
+    Args:
+        initialState: String with format "m;n;P;S;CustomerX_1,CustomerY_1,...;TunnelX_1,TunnelY_1,..."
+        traffic: String with format "SrcX_1,SrcY_1,DstX_1,DstY_1,Traffic_1;..."
+        strategy: Search strategy (BF, DF, ID, UC, GR1, GR2, AS1, AS2)
+        visualize: If True, print grid visualization to console
+        
+    Returns:
+        String showing pairs of (store, destination) and path output for each trip.
+        Format: "(store_idx,customer_idx);plan;cost;nodesExpanded" per line
+    """
+    # Parse inputs
+    m, n, P, S, stores_list, customers, tunnels = parse_initial_state(initialState)
+    traffic_dict = parse_traffic(traffic)
+    
+    # Create GridData object
+    grid_data = GridData(m, n)
+    grid_data.customers = customers
+    grid_data.tunnels = tunnels
+    grid_data.traffic = traffic_dict
+    
+    # Determine store locations
+    # Since stores are not in initialState, we need to determine them
+    # For now, we'll use the first S positions as stores (0,0), (0,1), etc.
+    # Or we could use a more sophisticated approach
+    stores = []
+    if len(stores_list) > 0:
+        stores = stores_list
+    else:
+        # Generate default store positions (first S positions in grid)
+        store_count = 0
+        for y in range(n):
+            for x in range(m):
+                if store_count >= S:
+                    break
+                pos = Point(x, y)
+                # Make sure it's not a customer location
+                if pos not in customers:
+                    stores.append(pos)
+                    store_count += 1
+                if store_count >= S:
+                    break
+            if store_count >= S:
+                break
+    
+    if len(stores) < S:
+        raise ValueError(f"Could not determine {S} store locations. Only found {len(stores)}")
+    
+    grid_data.stores = stores
+    
+    if visualize:
+        print(f"\n=== Planning with {S} trucks and {P} customers ===")
+        print(f"Stores: {stores}")
+        print(f"Customers: {customers}")
+        _print_grid_visualization(grid_data, stores, customers)
+    
+    # Find optimal truck-customer assignments
+    assignments = assign_trucks_to_customers(grid_data, stores, customers, strategy)
+    
+    if not assignments:
+        return ""
+    
+    # Build output string
+    output_lines = []
+    truck_positions = {i: store for i, store in enumerate(stores)}
+    
+    for store_idx, customer_idx in assignments:
+        store = stores[store_idx]
+        customer = customers[customer_idx]
+        
+        if visualize:
+            print(f"\nTruck {store_idx} delivering to Customer {customer_idx}")
+            print(f"  From: {store} To: {customer}")
+        
+        # Get path for this assignment
+        path_result = path(grid_data, store, customer, strategy)
+        
+        # Format: "(store_idx,customer_idx);plan;cost;nodesExpanded"
+        output_line = f"({store_idx},{customer_idx});{path_result}"
+        output_lines.append(output_line)
+        
+        if visualize:
+            # Parse and display path
+            parts = path_result.split(';')
+            if len(parts) >= 1:
+                plan_str = parts[0]
+                if plan_str:
+                    actions = plan_str.split(',')
+                    print(f"  Path: {len(actions)} actions")
+                    for step, action in enumerate(actions, 1):
+                        print(f"    Step {step}: {action}")
+                        # Update truck position for visualization
+                        # (simplified - would need to actually track position)
+            if len(parts) >= 2:
+                cost = parts[1]
+                print(f"  Cost: {cost}")
+            if len(parts) >= 3:
+                nodes = parts[2]
+                print(f"  Nodes Expanded: {nodes}")
+    
+    if visualize:
+        print("\n=== Plan Complete ===")
+    
+    # Join all lines with newlines
+    return "\n".join(output_lines)
 

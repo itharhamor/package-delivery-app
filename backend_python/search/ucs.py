@@ -55,9 +55,9 @@ class UniformCostSearch(GenericSearch):
         self.counter += 1
 
         # Track best known cost to each state
-        # Key: (x, y, has_package), Value: best cost
+        # Key: (x, y), Value: best cost
         best_cost: Dict[tuple, float] = {}
-        initial_key = (initial_state.position.x, initial_state.position.y, initial_state.has_package)
+        initial_key = (initial_state.position.x, initial_state.position.y)
         best_cost[initial_key] = 0
 
         while frontier:
@@ -66,7 +66,7 @@ class UniformCostSearch(GenericSearch):
             state = node.state
             
             # Create state key
-            state_key = (state.position.x, state.position.y, state.has_package)
+            state_key = (state.position.x, state.position.y)
             
             # Skip if we've found a better path to this state
             if current_cost > best_cost.get(state_key, float('inf')):
@@ -81,13 +81,12 @@ class UniformCostSearch(GenericSearch):
                 return node
 
             # Expand successors
-            for successor in self.get_successors(node):
+            for successor in self.expand(node):
                 successor_state = successor.state
                 successor_cost = successor.path_cost
                 
                 # Create successor key
-                successor_key = (successor_state.position.x, successor_state.position.y,
-                               successor_state.has_package)
+                successor_key = (successor_state.position.x, successor_state.position.y)
                 
                 # Only add if this is a better path
                 if successor_cost < best_cost.get(successor_key, float('inf')):
