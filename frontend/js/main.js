@@ -194,10 +194,21 @@ function clearResults() {
  * Clear grid visualization
  */
 function handleClearGrid() {
+    // Stop any ongoing animations
+    pathAnimator.isAnimating = false;
+    pathAnimator.activeTrucks.clear();
+    
     // Restore all cells to original state
     document.querySelectorAll('.cell').forEach(cell => {
         // Remove all animation/visualization classes
         cell.classList.remove('path', 'truck', 'explored');
+        // Remove truck data attributes
+        cell.removeAttribute('data-truck-id');
+        // Remove truck number overlays
+        const truckNumber = cell.querySelector('.truck-number');
+        if (truckNumber) {
+            truckNumber.remove();
+        }
         
         // Get coordinate label before clearing
         const coord = cell.querySelector('.coord');
@@ -299,8 +310,8 @@ async function handleRunMultiTruck() {
         const endTime = performance.now();
         const executionTime = Math.round(endTime - startTime);
 
-        // Display results
-        displayMultiTruckResults(result, executionTime);
+        // Display results (this will also trigger concurrent animation)
+        await displayMultiTruckResults(result, executionTime);
 
         updateStatus('✅ Multi-truck search completed', 'success');
 
@@ -312,9 +323,9 @@ async function handleRunMultiTruck() {
 }
 
 /**
- * Display multi-truck search results
+ * Display multi-truck search results and animate trucks concurrently
  */
-function displayMultiTruckResults(result, executionTime) {
+async function displayMultiTruckResults(result, executionTime) {
     // Update statistics
     document.getElementById('nodesExpanded').textContent = result.nodesExpanded || 0;
     document.getElementById('pathCost').textContent = result.totalCost || result.cost || 0;
@@ -345,7 +356,14 @@ function displayMultiTruckResults(result, executionTime) {
 
     // Visualize all truck paths on grid
     gridRenderer.render(currentGridData);
-    visualizeMultiTruckPaths(result.truckPaths);
+    
+    // Animate trucks concurrently
+    if (result.truckPaths && result.truckPaths.length > 0) {
+        await pathAnimator.animateMultiTruck(result.truckPaths, currentGridData);
+    } else {
+        // Fallback to static visualization if animation fails
+        visualizeMultiTruckPaths(result.truckPaths);
+    }
 
     document.getElementById('pathDisplay').textContent = pathText;
 }

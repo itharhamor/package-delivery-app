@@ -323,7 +323,7 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData) 
                 truck_total_cost += cost
             truck_total_nodes += nodes_expanded
             
-            # Execute actions to get to customer
+            # Execute actions to get to customer (include all positions in path)
             for action in actions:
                 action_lower = action.lower().strip()
                 
@@ -354,37 +354,17 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData) 
                 
                 combined_path_positions.append(f"{current_x},{current_y}")
             
-            # Return to store after delivery
-            # Find path back to store using BFS (could use same strategy, but BFS is efficient for return)
-            customer_point = grid_data.customers[customer_idx]
-            return_actions = _find_return_path(grid_data, Point(current_x, current_y), store_point, 'BF')
+            # Return to store after delivery - INSTANT RETURN (skip intermediate positions)
+            # Just add the store position directly, skipping all intermediate return steps
+            # Update current position to store for next delivery
+            current_x = store_point.x
+            current_y = store_point.y
             
-            # Execute return actions
-            for action in return_actions:
-                action_lower = action.lower().strip()
-                
-                if action_lower == 'up':
-                    current_y += 1
-                elif action_lower == 'down':
-                    current_y -= 1
-                elif action_lower == 'left':
-                    current_x -= 1
-                elif action_lower == 'right':
-                    current_x += 1
-                elif action_lower == 'tunnel':
-                    # Find tunnel exit point
-                    current_pos = Point(current_x, current_y)
-                    for tunnel in grid_data.tunnels:
-                        if tunnel.a == current_pos:
-                            current_x = tunnel.b.x
-                            current_y = tunnel.b.y
-                            break
-                        elif tunnel.b == current_pos:
-                            current_x = tunnel.a.x
-                            current_y = tunnel.a.y
-                            break
-                
-                combined_path_positions.append(f"{current_x},{current_y}")
+            # Add store position only if it's different from the last position in path
+            # (to avoid duplicates and show instant return)
+            store_pos_str = f"{store_point.x},{store_point.y}"
+            if not combined_path_positions or combined_path_positions[-1] != store_pos_str:
+                combined_path_positions.append(store_pos_str)
         
         truck_paths.append({
             'homeIndex': store_idx,
