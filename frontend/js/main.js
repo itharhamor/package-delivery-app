@@ -39,6 +39,10 @@ function setupEventListeners() {
     document.getElementById('testGrid1Btn').addEventListener('click', () => handleLoadTestGrid(1));
     document.getElementById('testGrid2Btn').addEventListener('click', () => handleLoadTestGrid(2));
     document.getElementById('testGrid3Btn').addEventListener('click', () => handleLoadTestGrid(3));
+    document.getElementById('testGrid4Btn').addEventListener('click', () => handleLoadTestGrid(4));
+
+    // Clear Grid button
+    document.getElementById('clearGridBtn').addEventListener('click', handleClearGrid);
 }
 
 /**
@@ -115,7 +119,7 @@ async function handleRunSearch() {
         // Animate path
         if (result.path && result.path.length > 0) {
             const startPoint = currentGridData.stores[storeIndex];
-            await pathAnimator.animate(result.path, startPoint);
+            await pathAnimator.animate(result.path, startPoint, currentGridData);
         }
 
         updateStatus('✅ Search completed successfully', 'success');
@@ -184,6 +188,73 @@ function clearResults() {
     document.getElementById('pathCost').textContent = '-';
     document.getElementById('execTime').textContent = '-';
     document.getElementById('pathDisplay').textContent = 'No path yet';
+}
+
+/**
+ * Clear grid visualization
+ */
+function handleClearGrid() {
+    // Restore all cells to original state
+    document.querySelectorAll('.cell').forEach(cell => {
+        // Remove all animation/visualization classes
+        cell.classList.remove('path', 'truck', 'explored');
+        
+        // Get coordinate label before clearing
+        const coord = cell.querySelector('.coord');
+        const coordText = coord ? coord.textContent : null;
+        
+        // Restore original text content (main emoji/text)
+        const originalText = cell.dataset.originalText;
+        if (originalText) {
+            // Clear all content first
+            cell.textContent = '';
+            // Add back the main content
+            cell.textContent = originalText;
+        }
+        
+        // Restore coordinate label if it existed
+        if (coordText) {
+            const coordSpan = document.createElement('span');
+            coordSpan.className = 'coord';
+            coordSpan.textContent = coordText;
+            cell.appendChild(coordSpan);
+        } else {
+            // Ensure coordinate label exists
+            const x = cell.dataset.x;
+            const y = cell.dataset.y;
+            if (x !== undefined && y !== undefined) {
+                const coordSpan = document.createElement('span');
+                coordSpan.className = 'coord';
+                coordSpan.textContent = `${x},${y}`;
+                cell.appendChild(coordSpan);
+            }
+        }
+        
+        // Reset any inline styles that might affect size
+        cell.style.fontSize = '';
+        cell.style.transform = '';
+    });
+    
+    // Clear explored nodes
+    clearExploredNodes();
+    
+    // Clear results
+    clearResults();
+    
+    // Hide search visualization
+    const vizSection = document.getElementById('searchViz');
+    if (vizSection) {
+        vizSection.style.display = 'none';
+    }
+    
+    // Reset status
+    updateStatus('Grid cleared', 'success');
+    
+    // Clear tree visualization if exists
+    const treeContainer = document.getElementById('treeVisualization');
+    if (treeContainer) {
+        treeContainer.innerHTML = '';
+    }
 }
 
 /**

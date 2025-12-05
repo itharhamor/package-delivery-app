@@ -217,8 +217,10 @@ def get_test_grid(grid_num):
             grid = TestGrids.get_simple_grid_2()
         elif grid_num == 3:
             grid = TestGrids.get_complex_grid()
+        elif grid_num == 4:
+            grid = TestGrids.get_tunnel_advantage_grid()
         else:
-            return jsonify({'error': 'Invalid test grid number (1-3)'}), 400
+            return jsonify({'error': 'Invalid test grid number (1-4)'}), 400
 
         global current_grid_data
         current_grid_data = grid

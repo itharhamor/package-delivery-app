@@ -6,7 +6,7 @@ const pathAnimator = {
     /**
      * Animate truck moving along path
      */
-    async animate(pathActions, startPoint) {
+    async animate(pathActions, startPoint, gridData = null) {
         if (this.isAnimating) {
             console.log('Animation already running');
             return;
@@ -37,7 +37,23 @@ const pathAnimator = {
                     currentX++;
                     break;
                 case 'tunnel':
-                    // Tunnel logic would go here
+                    // Get tunnel exit point
+                    if (gridData && gridData.tunnels) {
+                        const tunnel = gridData.tunnels.find(t => 
+                            (t.a.x === currentX && t.a.y === currentY) ||
+                            (t.b.x === currentX && t.b.y === currentY)
+                        );
+                        if (tunnel) {
+                            // Get exit point (the other end of tunnel)
+                            if (tunnel.a.x === currentX && tunnel.a.y === currentY) {
+                                currentX = tunnel.b.x;
+                                currentY = tunnel.b.y;
+                            } else {
+                                currentX = tunnel.a.x;
+                                currentY = tunnel.a.y;
+                            }
+                        }
+                    }
                     break;
             }
 
