@@ -50,22 +50,28 @@ const gridRenderer = {
         // Check if it's a store
         if (this.isStore(point, gridData)) {
             cell.classList.add('store');
-            cell.textContent = '🏪';
+            const storeIndex = this.getStoreIndex(point, gridData);
+            cell.textContent = `🏪${storeIndex + 1}`;
         }
         // Check if it's a customer
         else if (this.isCustomer(point, gridData)) {
             cell.classList.add('customer');
-            cell.textContent = '🏠';
+            const customerIndex = this.getCustomerIndex(point, gridData);
+            cell.textContent = `🏠${customerIndex + 1}`;
         }
         // Check if it's a tunnel entrance
-        else if (this.isTunnel(point, gridData)) {
+        if (this.isTunnel(point, gridData)) {
             cell.classList.add('tunnel');
-            cell.textContent = '🚇';
+            if (!cell.textContent) cell.textContent = '🚇';
         }
-        // Regular cell
-        else {
+        
+        // Regular cell (only if not store/customer/tunnel)
+        if (!cell.textContent) {
             cell.textContent = '·';
         }
+        
+        // Store original text for path highlighting
+        cell.dataset.originalText = cell.textContent;
 
         // Add blocked edges (walls)
         this.addBlockedEdges(cell, x, y, gridData);
@@ -106,10 +112,14 @@ const gridRenderer = {
                 if (traffic === 0) {
                     cell.classList.add(`blocked-${dir}`);
                 }
-                // Otherwise show traffic level
-                else if (traffic > 0 && traffic <= 4) {
-                    cell.classList.add(`traffic-${dir}-${traffic}`);
+                // Otherwise show traffic level (1-3: low, 4+: high)
+                else if (traffic > 0) {
+                    const level = Math.min(traffic, 4);
+                    cell.classList.add(`traffic-${dir}-${level}`);
                 }
+            } else {
+                // Edge of grid - treat as blocked
+                cell.classList.add(`blocked-${dir}`);
             }
         }
     },
@@ -118,16 +128,29 @@ const gridRenderer = {
      * Get traffic between two points
      */
     getTraffic(from, to, gridData) {
-        // Search through traffic map
-        for (const [key, value] of Object.entries(gridData.traffic)) {
-            try {
-                const edge = JSON.parse(key);
-                if (edge.from.x === from.x && edge.from.y === from.y &&
+        if (!gridData.traffic) return -1;
+        
+        // Handle array format from backend
+        if (Array.isArray(gridData.traffic)) {
+            for (const edge of gridData.traffic) {
+                if (edge.from && edge.to &&
+                    edge.from.x === from.x && edge.from.y === from.y &&
                     edge.to.x === to.x && edge.to.y === to.y) {
-                    return value;
+                    return edge.cost || edge.value || -1;
                 }
-            } catch (e) {
-                // Skip malformed keys
+            }
+        } else {
+            // Handle object format (legacy)
+            for (const [key, value] of Object.entries(gridData.traffic)) {
+                try {
+                    const edge = JSON.parse(key);
+                    if (edge.from.x === from.x && edge.from.y === from.y &&
+                        edge.to.x === to.x && edge.to.y === to.y) {
+                        return value;
+                    }
+                } catch (e) {
+                    // Skip malformed keys
+                }
             }
         }
         return -1; // No data
@@ -141,10 +164,24 @@ const gridRenderer = {
     },
 
     /**
+     * Get store index for a point
+     */
+    getStoreIndex(point, gridData) {
+        return gridData.stores.findIndex(s => s.x === point.x && s.y === point.y);
+    },
+
+    /**
      * Check if point is a customer
      */
     isCustomer(point, gridData) {
         return gridData.customers.some(c => c.x === point.x && c.y === point.y);
+    },
+
+    /**
+     * Get customer index for a point
+     */
+    getCustomerIndex(point, gridData) {
+        return gridData.customers.findIndex(c => c.x === point.x && c.y === point.y);
     },
 
     /**
@@ -164,17 +201,6 @@ const gridRenderer = {
         // Clear previous path
         document.querySelectorAll('.cell.path').forEach(cell => {
             cell.classList.remove('path');
-        });
-
-        // Highlight new path
-        path.forEach(point => {
-            const cell = document.querySelector(
-                `.cell[data-x="${point.x}"][data-y="${point.y}"]`
-            );
-            if (cell && !cell.classList.contains('store') && 
-                !cell.classList.contains('customer')) {
-                cell.classList.add('path');
-            }
         });
     }
 };

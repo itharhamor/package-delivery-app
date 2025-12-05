@@ -84,11 +84,6 @@
     border-color: #000;
 }
 
-.cell.path {
-    background: #86efac;
-    border-color: #22c55e;
-    animation: pathPulse 0.5s ease-in-out;
-}
 
 .cell.truck {
     background: #fbbf24;
@@ -165,46 +160,38 @@
 
 /* Blocked Edges - Show as red walls on cell borders */
 .cell.blocked-right {
-    border-right: 4px solid #ef4444;
+    border-right: 4px solid #dc2626;
 }
 
 .cell.blocked-left {
-    border-left: 4px solid #ef4444;
+    border-left: 4px solid #dc2626;
 }
 
 .cell.blocked-top {
-    border-top: 4px solid #ef4444;
+    border-top: 4px solid #dc2626;
 }
 
 .cell.blocked-bottom {
-    border-bottom: 4px solid #ef4444;
+    border-bottom: 4px solid #dc2626;
 }
 
-/* Traffic levels on edges */
-.cell.traffic-right-1 { border-right: 3px solid #86efac; }
-.cell.traffic-right-2 { border-right: 3px solid #fcd34d; }
-.cell.traffic-right-3 { border-right: 3px solid #fb923c; }
-.cell.traffic-right-4 { border-right: 3px solid #f87171; }
+/* Traffic levels on edges - Low traffic (1-2): green/yellow, High traffic (3+): orange/red */
+.cell.traffic-right-1 { border-right: 3px solid #22c55e; }
+.cell.traffic-right-2 { border-right: 3px solid #eab308; }
+.cell.traffic-right-3 { border-right: 3px solid #f97316; }
+.cell.traffic-right-4 { border-right: 3px solid #dc2626; }
 
-.cell.traffic-left-1 { border-left: 3px solid #86efac; }
-.cell.traffic-left-2 { border-left: 3px solid #fcd34d; }
-.cell.traffic-left-3 { border-left: 3px solid #fb923c; }
-.cell.traffic-left-4 { border-left: 3px solid #f87171; }
+.cell.traffic-left-1 { border-left: 3px solid #22c55e; }
+.cell.traffic-left-2 { border-left: 3px solid #eab308; }
+.cell.traffic-left-3 { border-left: 3px solid #f97316; }
+.cell.traffic-left-4 { border-left: 3px solid #dc2626; }
 
-.cell.traffic-top-1 { border-top: 3px solid #86efac; }
-.cell.traffic-top-2 { border-top: 3px solid #fcd34d; }
-.cell.traffic-top-3 { border-top: 3px solid #fb923c; }
-.cell.traffic-top-4 { border-top: 3px solid #f87171; }
+.cell.traffic-top-1 { border-top: 3px solid #22c55e; }
+.cell.traffic-top-2 { border-top: 3px solid #eab308; }
+.cell.traffic-top-3 { border-top: 3px solid #f97316; }
+.cell.traffic-top-4 { border-top: 3px solid #dc2626; }
 
-.cell.traffic-bottom-1 { border-bottom: 3px solid #86efac; }
-.cell.traffic-bottom-2 { border-bottom: 3px solid #fcd34d; }
-.cell.traffic-bottom-3 { border-bottom: 3px solid #fb923c; }
-.cell.traffic-bottom-4 { border-bottom: 3px solid #f87171; }
-
-/* Remove old traffic styles */
-.cell.traffic-1,
-.cell.traffic-2,
-.cell.traffic-3,
-.cell.traffic-4 {
-    /* Remove these if they exist */
-}
+.cell.traffic-bottom-1 { border-bottom: 3px solid #22c55e; }
+.cell.traffic-bottom-2 { border-bottom: 3px solid #eab308; }
+.cell.traffic-bottom-3 { border-bottom: 3px solid #f97316; }
+.cell.traffic-bottom-4 { border-bottom: 3px solid #dc2626; }
