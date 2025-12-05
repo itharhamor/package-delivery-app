@@ -204,7 +204,7 @@ def actions_to_positions(actions: list, start_point: Point, grid_data: GridData)
     return positions
 
 
-def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, selected_strategy: str = None) -> dict:
+def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, selected_strategy_info = None) -> dict:
     """
     Convert plan() function output string to JSON format expected by frontend.
     Groups multiple deliveries by the same truck into a single combined path.
@@ -214,7 +214,7 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, 
                     "(store_idx,customer_idx);plan;cost;nodesExpanded" per line
         num_trucks: Number of trucks (should equal number of stores)
         grid_data: GridData object (needed for converting actions to positions)
-        selected_strategy: The strategy that was used (for AUTO mode)
+        selected_strategy_info: The strategy info (string for AUTO, dict for AUTO_PER_TRUCK, or None)
         
     Returns:
         Dictionary with format:
@@ -225,6 +225,7 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, 
             'nodesExpanded': int,
             'numTrucks': int,
             'selectedStrategy': str (optional, if AUTO was used)
+            'selectedStrategies': dict (optional, if AUTO_PER_TRUCK was used)
         }
     """
     if not plan_output or not plan_output.strip():
@@ -236,8 +237,11 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, 
             'numTrucks': num_trucks,
             'message': 'No solution found'
         }
-        if selected_strategy:
-            result['selectedStrategy'] = selected_strategy
+        # Add strategy info if provided
+        if isinstance(selected_strategy_info, dict):
+            result['selectedStrategies'] = selected_strategy_info
+        elif selected_strategy_info:
+            result['selectedStrategy'] = selected_strategy_info
         return result
     
     lines = plan_output.strip().split('\n')
@@ -388,9 +392,12 @@ def plan_output_to_json(plan_output: str, num_trucks: int, grid_data: GridData, 
         'numTrucks': len(truck_paths)  # Number of trucks (should equal number of stores with assignments)
     }
     
-    # Add selected strategy if provided (for AUTO mode)
-    if selected_strategy:
-        result['selectedStrategy'] = selected_strategy
+    # Add selected strategy info if provided
+    if isinstance(selected_strategy_info, dict):
+        # Convert int keys to strings for JSON
+        result['selectedStrategies'] = {str(k): v for k, v in selected_strategy_info.items()}
+    elif selected_strategy_info:
+        result['selectedStrategy'] = selected_strategy_info
     
     return result
 
@@ -601,14 +608,15 @@ def multi_search():
             'ASTAR': 'AS1',
             'A*': 'AS1',
             'AS2': 'AS2',
-            'AUTO': 'AUTO'
+            'AUTO': 'AUTO',
+            'AUTO_PER_TRUCK': 'AUTO_PER_TRUCK'
         }
         
         frontend_strategy = data.get('strategy', 'BFS')
         strategy = strategy_map.get(frontend_strategy, frontend_strategy)
         
         # If still not in correct format, try to normalize
-        if strategy not in ['BF', 'BFS', 'DF', 'DFS', 'ID', 'IDS', 'IDDFS', 'UC', 'UCS', 'GR1', 'GR2', 'AS1', 'AS2', 'AUTO']:
+        if strategy not in ['BF', 'BFS', 'DF', 'DFS', 'ID', 'IDS', 'IDDFS', 'UC', 'UCS', 'GR1', 'GR2', 'AS1', 'AS2', 'AUTO', 'AUTO_PER_TRUCK']:
             # Try to extract first 2 characters or map common variations
             strategy_upper = strategy.upper()
             if strategy_upper.startswith('BF'):
@@ -621,6 +629,8 @@ def multi_search():
                 strategy = 'UC'
             elif strategy_upper == 'AUTO':
                 strategy = 'AUTO'
+            elif strategy_upper == 'AUTO_PER_TRUCK' or strategy_upper.startswith('AUTO_PER'):
+                strategy = 'AUTO_PER_TRUCK'
             else:
                 strategy = 'BF'  # Default to BFS
 
@@ -641,24 +651,29 @@ def multi_search():
         print(f"  InitialState: {initialState[:100]}...")  # Log first 100 chars
         print(f"  Traffic segments: {len(grid_data.traffic)}")
 
-        # Call plan() function (now returns tuple: plan_output, selected_strategy)
+        # Call plan() function (now returns tuple: plan_output, selected_strategy_info)
         plan_result = plan(initialState, traffic_str, strategy, visualize=False)
         
-        # Handle both old format (string) and new format (tuple)
+        # Handle return format
         if isinstance(plan_result, tuple):
-            plan_output, selected_strategy = plan_result
+            plan_output, selected_strategy_info = plan_result
         else:
             # Backward compatibility: if old format, assume no AUTO was used
             plan_output = plan_result
-            selected_strategy = strategy if strategy != 'AUTO' else 'BF'
+            selected_strategy_info = strategy if strategy not in ['AUTO', 'AUTO_PER_TRUCK'] else 'BF'
         
         print(f"  Plan output length: {len(plan_output)} characters")
         if plan_output:
             print(f"  Plan output preview: {plan_output[:200]}...")
-        print(f"  Selected strategy: {selected_strategy}")
+        
+        # Handle selected_strategy_info (can be string or dict)
+        if isinstance(selected_strategy_info, dict):
+            print(f"  Selected strategies per truck: {selected_strategy_info}")
+        else:
+            print(f"  Selected strategy: {selected_strategy_info}")
 
         # Convert plan output to JSON format expected by frontend
-        result = plan_output_to_json(plan_output, len(grid_data.stores), grid_data, selected_strategy)
+        result = plan_output_to_json(plan_output, len(grid_data.stores), grid_data, selected_strategy_info)
 
         print(f"Multi-truck plan completed: success={result['success']}, cost={result['totalCost']}, nodes={result['nodesExpanded']}")
 

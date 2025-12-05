@@ -340,18 +340,28 @@ async function displayMultiTruckResults(result, executionTime) {
     // Display truck paths
     let pathText = `Multi-Truck Solution (${result.numTrucks || result.truckPaths.length} trucks):\n\n`;
     
-    // Show selected strategy if AUTO was used
-    if (result.selectedStrategy) {
-        const strategyNames = {
-            'BF': 'Breadth-First Search',
-            'DF': 'Depth-First Search',
-            'ID': 'Iterative Deepening',
-            'UC': 'Uniform Cost Search',
-            'GR1': 'Greedy (Heuristic 1)',
-            'GR2': 'Greedy (Heuristic 2)',
-            'AS1': 'A* (Heuristic 1)',
-            'AS2': 'A* (Heuristic 2)'
-        };
+    // Show selected strategy info if AUTO was used
+    const strategyNames = {
+        'BF': 'Breadth-First Search',
+        'DF': 'Depth-First Search',
+        'ID': 'Iterative Deepening',
+        'UC': 'Uniform Cost Search',
+        'GR1': 'Greedy (Heuristic 1)',
+        'GR2': 'Greedy (Heuristic 2)',
+        'AS1': 'A* (Heuristic 1)',
+        'AS2': 'A* (Heuristic 2)'
+    };
+    
+    if (result.selectedStrategies) {
+        // Per-truck strategies (AUTO_PER_TRUCK)
+        pathText += `🤖 Selected Strategies Per Truck:\n`;
+        for (const [truckIdx, strategy] of Object.entries(result.selectedStrategies)) {
+            const strategyName = strategyNames[strategy] || strategy;
+            pathText += `  Truck ${parseInt(truckIdx) + 1}: ${strategyName} (${strategy})\n`;
+        }
+        pathText += `\n`;
+    } else if (result.selectedStrategy) {
+        // Single strategy (AUTO)
         const strategyName = strategyNames[result.selectedStrategy] || result.selectedStrategy;
         pathText += `🤖 Selected Strategy: ${strategyName} (${result.selectedStrategy})\n`;
     }
