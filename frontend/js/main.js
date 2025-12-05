@@ -334,6 +334,11 @@ function displayMultiTruckResults(result, executionTime) {
     result.truckPaths.forEach((truckPath, idx) => {
         pathText += `🚚 Truck ${idx + 1}:\n`;
         pathText += `  Home: Store ${truckPath.homeIndex}\n`;
+        if (truckPath.customerIndices && truckPath.customerIndices.length > 0) {
+            pathText += `  Delivers to: Customer ${truckPath.customerIndices.join(', ')}\n`;
+        } else if (truckPath.customerIndex !== undefined) {
+            pathText += `  Delivers to: Customer ${truckPath.customerIndex}\n`;
+        }
         pathText += `  Path: ${truckPath.path.join(' → ')}\n`;
         pathText += `  Cost: ${truckPath.cost}\n\n`;
     });

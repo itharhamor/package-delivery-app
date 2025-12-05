@@ -53,14 +53,15 @@ def parse_initial_state(initialState: str) -> Tuple[int, int, int, int, List[Poi
     """
     Parse initialState string to extract grid parameters.
     
-    Format: "m;n;P;S;CustomerX_1,CustomerY_1,CustomerX_2,CustomerY_2,...;TunnelX_1,TunnelY_1,TunnelX_2,TunnelY_2,..."
+    Format: "m;n;P;S;StoreX_1,StoreY_1,...;CustomerX_1,CustomerY_1,...;TunnelX_1,TunnelY_1,..."
+    Extended format (optional stores): "m;n;P;S;StoreX_1,StoreY_1,...;CustomerX_1,CustomerY_1,...;TunnelX_1,TunnelY_1,..."
     
     Args:
         initialState: String containing grid parameters
         
     Returns:
         Tuple of (m, n, P, S, stores, customers, tunnels)
-        Note: stores list will be empty - need to be determined separately
+        Note: stores list may be empty if not provided - will be determined separately
     """
     parts = initialState.split(';')
     
@@ -72,12 +73,30 @@ def parse_initial_state(initialState: str) -> Tuple[int, int, int, int, List[Poi
     P = int(parts[2])
     S = int(parts[3])
     
+    stores = []
     customers = []
     tunnels = []
     
+    # Determine format: if we have 7 parts, it's extended format with stores
+    # Otherwise, it's the old format without stores
+    has_stores_in_format = len(parts) >= 7
+    
+    # Parse stores (if provided in extended format)
+    if has_stores_in_format and len(parts) > 4 and parts[4]:
+        store_str = parts[4]
+        store_coords = store_str.split(',')
+        if len(store_coords) % 2 == 0 and len(store_coords) > 0:
+            # Valid store coordinates
+            for i in range(0, len(store_coords), 2):
+                x = int(store_coords[i])
+                y = int(store_coords[i + 1])
+                stores.append(Point(x, y))
+    
     # Parse customers (if provided)
-    if len(parts) > 4 and parts[4]:
-        customer_str = parts[4]
+    # If stores were provided in format, customers are in parts[5], otherwise parts[4]
+    customer_idx = 5 if has_stores_in_format else 4
+    if len(parts) > customer_idx and parts[customer_idx]:
+        customer_str = parts[customer_idx]
         customer_coords = customer_str.split(',')
         if len(customer_coords) % 2 != 0:
             raise ValueError(f"Invalid customer coordinates: expected pairs, got {len(customer_coords)} values")
@@ -87,8 +106,10 @@ def parse_initial_state(initialState: str) -> Tuple[int, int, int, int, List[Poi
             customers.append(Point(x, y))
     
     # Parse tunnels (if provided)
-    if len(parts) > 5 and parts[5]:
-        tunnel_str = parts[5]
+    # If stores were provided in format, tunnels are in parts[6], otherwise parts[5]
+    tunnel_idx = 6 if has_stores_in_format else 5
+    if len(parts) > tunnel_idx and parts[tunnel_idx]:
+        tunnel_str = parts[tunnel_idx]
         tunnel_coords = tunnel_str.split(',')
         if len(tunnel_coords) % 4 != 0:
             raise ValueError(f"Invalid tunnel coordinates: expected quadruples, got {len(tunnel_coords)} values")
@@ -98,9 +119,6 @@ def parse_initial_state(initialState: str) -> Tuple[int, int, int, int, List[Poi
             x2 = int(tunnel_coords[i + 2])
             y2 = int(tunnel_coords[i + 3])
             tunnels.append(Tunnel(Point(x1, y1), Point(x2, y2)))
-    
-    # Stores are not in initialState - will need to be determined separately
-    stores = []
     
     return (m, n, P, S, stores, customers, tunnels)
 
