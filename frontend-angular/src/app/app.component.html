@@ -1,0 +1,229 @@
+<div class="app-container" [attr.data-theme]="isDarkMode ? 'dark' : 'light'">
+  <header class="app-header">
+    <h1 class="app-title">
+      <span class="icon">📦</span>
+      Package Delivery - Search Algorithms Visualization
+    </h1>
+    <button class="theme-toggle" (click)="toggleTheme()" [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'">
+      <span class="material-icons">{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</span>
+    </button>
+  </header>
+
+  <main class="app-main">
+    <div class="controls-panel">
+      <div class="control-section">
+        <h2>Grid Configuration</h2>
+        
+        <div class="input-group">
+          <label>Width (m)</label>
+          <input type="number" [(ngModel)]="gridWidth" min="3" max="50" value="8">
+        </div>
+        
+        <div class="input-group">
+          <label>Height (n)</label>
+          <input type="number" [(ngModel)]="gridHeight" min="3" max="50" value="8">
+        </div>
+        
+        <div class="input-group">
+          <label>Number of Stores</label>
+          <input type="number" [(ngModel)]="numStores" min="1" max="10" value="1">
+        </div>
+        
+        <div class="input-group">
+          <label>Number of Packages</label>
+          <input type="number" [(ngModel)]="numPackages" min="1" max="20" value="1">
+        </div>
+        
+        <button class="button primary" (click)="generateGrid()">
+          <span class="material-icons">refresh</span>
+          Generate Grid
+        </button>
+        
+        <button class="button secondary" (click)="createEmptyGrid()">
+          <span class="material-icons">add</span>
+          Create Empty Grid
+        </button>
+        
+        <div class="test-grids">
+          <h3>Test Grids</h3>
+          <div class="test-grid-buttons">
+            <button class="button secondary" (click)="loadTestGrid(1)">Test Grid 1</button>
+            <button class="button secondary" (click)="loadTestGrid(2)">Test Grid 2</button>
+            <button class="button secondary" (click)="loadTestGrid(3)">Test Grid 3</button>
+            <button class="button secondary" (click)="loadTestGrid(4)">Test Grid 4</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h2>Search Configuration</h2>
+        
+        <div class="input-group">
+          <label>Search Strategy</label>
+          <select [(ngModel)]="selectedStrategy">
+            <option *ngFor="let strategy of strategies" [value]="strategy">{{ strategy }}</option>
+          </select>
+        </div>
+        
+        <div class="input-group" *ngIf="gridData && gridData.stores.length > 0">
+          <label>Store Index</label>
+          <input type="number" [(ngModel)]="storeIndex" [min]="0" [max]="gridData.stores.length - 1" value="0">
+        </div>
+        
+        <div class="input-group" *ngIf="gridData && gridData.customers.length > 0">
+          <label>Customer Index</label>
+          <input type="number" [(ngModel)]="customerIndex" [min]="0" [max]="gridData.customers.length - 1" value="0">
+        </div>
+        
+        <button class="button primary" (click)="runSearch()" [disabled]="!gridData">
+          <span class="material-icons">play_arrow</span>
+          Run Single Search
+        </button>
+        
+        <button class="button primary" (click)="runMultiTruckSearch()" [disabled]="!gridData">
+          <span class="material-icons">local_shipping</span>
+          Run Multi-Truck Search
+        </button>
+        
+        <button class="button secondary" (click)="clearSearch()" [disabled]="!searchResult && !multiSearchResult">
+          <span class="material-icons">clear</span>
+          Clear Search
+        </button>
+        
+        <div class="input-group" style="margin-top: 16px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" [(ngModel)]="showTraffic" style="width: auto; margin: 0;">
+            Show Traffic
+          </label>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h2>Grid Editor</h2>
+        <button class="button primary" (click)="toggleEditMode()" [class.active]="editMode">
+          <span class="material-icons">{{ editMode ? 'edit_off' : 'edit' }}</span>
+          {{ editMode ? 'Exit Edit Mode' : 'Enable Edit Mode' }}
+        </button>
+        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;" *ngIf="!editMode">
+          Enable edit mode to manually create and customize grids
+        </p>
+      </div>
+
+      <div class="control-section">
+        <h2>Animation Settings</h2>
+        
+        <div class="input-group">
+          <label>Animation Speed (ms per step)</label>
+          <input type="number" [(ngModel)]="animationSpeed" min="50" max="1000" step="50" value="150">
+          <small style="color: var(--text-secondary); font-size: 12px; margin-top: 4px;">
+            Lower values = faster animation (50-1000ms)
+          </small>
+        </div>
+        
+        <div class="speed-presets">
+          <button class="button secondary" (click)="animationSpeed = 50" style="font-size: 12px; padding: 6px 12px;">
+            Very Fast (50ms)
+          </button>
+          <button class="button secondary" (click)="animationSpeed = 150" style="font-size: 12px; padding: 6px 12px;">
+            Normal (150ms)
+          </button>
+          <button class="button secondary" (click)="animationSpeed = 300" style="font-size: 12px; padding: 6px 12px;">
+            Slow (300ms)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="visualization-panel">
+      <div class="grid-container-with-controls">
+        <div class="edit-controls-sidebar" *ngIf="editMode">
+          <div class="edit-controls-panel">
+            <div class="edit-header">
+              <h3>Edit Mode</h3>
+              <button class="button secondary" (click)="toggleEditMode()" style="font-size: 12px; padding: 6px 12px;">
+                <span class="material-icons">close</span>
+                Exit
+              </button>
+            </div>
+            
+            <div class="tool-buttons-compact">
+              <button class="tool-btn" [class.active]="editTool === 'store'" (click)="editTool = 'store'; tunnelStart = null" title="Place Store">
+                <span class="material-icons">store</span>
+                <span>Store</span>
+              </button>
+              <button class="tool-btn" [class.active]="editTool === 'customer'" (click)="editTool = 'customer'; tunnelStart = null" title="Place Customer">
+                <span class="material-icons">person</span>
+                <span>Customer</span>
+              </button>
+              <button class="tool-btn" [class.active]="editTool === 'tunnel'" (click)="editTool = 'tunnel'" title="Create Tunnel">
+                <span class="material-icons">tunnel</span>
+                <span>Tunnel</span>
+              </button>
+              <button class="tool-btn" [class.active]="editTool === 'traffic'" (click)="editTool = 'traffic'; tunnelStart = null" title="Set Traffic">
+                <span class="material-icons">traffic</span>
+                <span>Traffic</span>
+              </button>
+              <button class="tool-btn" [class.active]="editTool === 'block'" (click)="editTool = 'block'; tunnelStart = null" title="Block Route">
+                <span class="material-icons">block</span>
+                <span>Block</span>
+              </button>
+              <button class="tool-btn" [class.active]="editTool === 'delete'" (click)="editTool = 'delete'; tunnelStart = null" title="Delete">
+                <span class="material-icons">delete</span>
+                <span>Delete</span>
+              </button>
+            </div>
+            
+            <div class="edit-options" *ngIf="editTool === 'traffic'">
+              <label>Traffic Cost:</label>
+              <div class="traffic-cost-buttons">
+                <button class="cost-btn" [class.active]="trafficCost === 1" (click)="trafficCost = 1">1</button>
+                <button class="cost-btn" [class.active]="trafficCost === 2" (click)="trafficCost = 2">2</button>
+                <button class="cost-btn" [class.active]="trafficCost === 3" (click)="trafficCost = 3">3</button>
+              </div>
+            </div>
+            
+            <div class="tunnel-status" *ngIf="editTool === 'tunnel' && tunnelStart">
+              <p><strong>Tunnel Start:</strong> ({{tunnelStart.x}}, {{tunnelStart.y}})</p>
+              <p style="font-size: 12px;">Click another cell to create tunnel</p>
+              <button class="button secondary" (click)="tunnelStart = null" style="font-size: 11px; padding: 4px 8px; margin-top: 4px;">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="grid-wrapper">
+          <app-grid-visualization
+            [gridData]="gridData"
+            [searchPath]="searchPath"
+            [exploredPositions]="exploredPositions"
+            [truckPaths]="truckPaths"
+            [isAnimating]="isAnimating"
+            [animationStep]="animationStep"
+            [showTraffic]="showTraffic"
+            [editMode]="editMode"
+            [editTool]="editTool"
+            [tunnelStart]="tunnelStart"
+            (cellClick)="onGridCellClick($event)"
+            (edgeClick)="onGridEdgeClick($event.from, $event.to)">
+          </app-grid-visualization>
+        </div>
+      </div>
+
+      <div class="results-panel">
+        <app-statistics-card
+          [searchResult]="searchResult"
+          [multiSearchResult]="multiSearchResult"
+          [isMultiTruck]="!!multiSearchResult"
+          [multiTruckExecutionTime]="multiTruckExecutionTime">
+        </app-statistics-card>
+
+        <div class="multi-truck-output" *ngIf="multiSearchResult">
+          <h3>Multi-Truck Output</h3>
+          <pre>{{ multiTruckOutput }}</pre>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+

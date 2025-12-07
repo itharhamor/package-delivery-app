@@ -1,0 +1,41 @@
+<div class="statistics-card">
+  <h3 class="card-title">Statistics</h3>
+  
+  <div class="no-solution-message" *ngIf="hasNoSolution">
+    <span class="error-icon">⚠️</span>
+    <span class="error-text">{{ noSolutionMessage }}</span>
+  </div>
+  
+  <div class="stats-grid" *ngIf="!hasNoSolution">
+    <div class="stat-item">
+      <div class="stat-label">Execution Time</div>
+      <div class="stat-value">{{ executionTime | number:'1.2-2' }} ms</div>
+    </div>
+    
+    <div class="stat-item">
+      <div class="stat-label">Nodes Expanded</div>
+      <div class="stat-value">{{ nodesExpanded | number }}</div>
+    </div>
+    
+    <div class="stat-item">
+      <div class="stat-label">Total Cost</div>
+      <div class="stat-value">{{ totalCost }}</div>
+    </div>
+    
+    <div class="stat-item">
+      <div class="stat-label">Path Length</div>
+      <div class="stat-value">{{ pathLength }}</div>
+    </div>
+    
+    <div class="stat-item" *ngIf="isMultiTruck">
+      <div class="stat-label">Number of Trucks</div>
+      <div class="stat-value">{{ numTrucks }}</div>
+    </div>
+    
+    <div class="stat-item" *ngIf="isMultiTruck">
+      <div class="stat-label">Strategy</div>
+      <div class="stat-value">{{ selectedStrategy }}</div>
+    </div>
+  </div>
+</div>
+

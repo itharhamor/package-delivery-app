@@ -59,7 +59,9 @@ def parse_grid_data(grid_dict: dict) -> GridData:
             from_point = Point(traffic_entry['from']['x'], traffic_entry['from']['y'])
             to_point = Point(traffic_entry['to']['x'], traffic_entry['to']['y'])
             cost = traffic_entry['cost']
+            # Roads are bidirectional - set both directions
             grid.traffic[(from_point, to_point)] = cost
+            grid.traffic[(to_point, from_point)] = cost
 
     return grid
 
@@ -481,18 +483,68 @@ def generate_grid():
                 # Right edge
                 if x < m - 1:
                     to_point = Point(x + 1, y)
-                    traffic = random.randint(1, 3)
-                    if random.random() > 0.2:  # 80% chance of road existing
+                    rand = random.random()
+                    if rand < 0.7:  # 70% chance of valid road
+                        traffic = random.randint(1, 3)
                         grid.traffic[(from_point, to_point)] = traffic
                         grid.traffic[(to_point, from_point)] = traffic
+                    elif rand < 0.85:  # 15% chance of blocked road
+                        grid.traffic[(from_point, to_point)] = 0
+                        grid.traffic[(to_point, from_point)] = 0
+                    # 15% chance of missing edge (treated as cost 1 by backend)
 
                 # Up edge
                 if y < n - 1:
                     to_point = Point(x, y + 1)
-                    traffic = random.randint(1, 3)
-                    if random.random() > 0.2:  # 80% chance of road existing
+                    rand = random.random()
+                    if rand < 0.7:  # 70% chance of valid road
+                        traffic = random.randint(1, 3)
                         grid.traffic[(from_point, to_point)] = traffic
                         grid.traffic[(to_point, from_point)] = traffic
+                    elif rand < 0.85:  # 15% chance of blocked road
+                        grid.traffic[(from_point, to_point)] = 0
+                        grid.traffic[(to_point, from_point)] = 0
+                    # 15% chance of missing edge (treated as cost 1 by backend)
+
+        # Add random tunnels (1-3 tunnels depending on grid size)
+        max_tunnels = min(3, (m * n) // 20)  # More tunnels for larger grids
+        num_tunnels = random.randint(1, max(1, max_tunnels))
+        
+        tunnel_attempts = 0
+        max_attempts = 100
+        while len(grid.tunnels) < num_tunnels and tunnel_attempts < max_attempts:
+            tunnel_attempts += 1
+            # Pick two random points
+            x1 = random.randint(0, m - 1)
+            y1 = random.randint(0, n - 1)
+            x2 = random.randint(0, m - 1)
+            y2 = random.randint(0, n - 1)
+            
+            point1 = Point(x1, y1)
+            point2 = Point(x2, y2)
+            
+            # Make sure points are different and not too close (tunnels should be useful)
+            manhattan_dist = abs(x1 - x2) + abs(y1 - y2)
+            if point1 == point2 or manhattan_dist < 3:
+                continue
+            
+            # Make sure points are not stores or customers
+            if point1 in grid.stores or point1 in grid.customers:
+                continue
+            if point2 in grid.stores or point2 in grid.customers:
+                continue
+            
+            # Make sure tunnel doesn't already exist
+            tunnel_exists = False
+            for existing_tunnel in grid.tunnels:
+                if (existing_tunnel.a == point1 and existing_tunnel.b == point2) or \
+                   (existing_tunnel.a == point2 and existing_tunnel.b == point1):
+                    tunnel_exists = True
+                    break
+            
+            if not tunnel_exists:
+                from models import Tunnel
+                grid.tunnels.append(Tunnel(point1, point2))
 
         global current_grid_data
         current_grid_data = grid
@@ -650,6 +702,15 @@ def multi_search():
         
         print(f"  InitialState: {initialState[:100]}...")  # Log first 100 chars
         print(f"  Traffic segments: {len(grid_data.traffic)}")
+        
+        # Debug: Count blocked routes
+        blocked_count = sum(1 for cost in grid_data.traffic.values() if cost == 0)
+        print(f"  Blocked routes (cost=0): {blocked_count}")
+        if blocked_count > 0:
+            print(f"  Blocked edges:")
+            for (from_p, to_p), cost in grid_data.traffic.items():
+                if cost == 0:
+                    print(f"    {from_p} -> {to_p}: {cost}")
 
         # Call plan() function (now returns tuple: plan_output, selected_strategy_info)
         plan_result = plan(initialState, traffic_str, strategy, visualize=False)
