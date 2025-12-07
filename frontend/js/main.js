@@ -194,10 +194,21 @@ function clearResults() {
  * Clear grid visualization
  */
 function handleClearGrid() {
+    // Stop any ongoing animations
+    pathAnimator.isAnimating = false;
+    pathAnimator.activeTrucks.clear();
+    
     // Restore all cells to original state
     document.querySelectorAll('.cell').forEach(cell => {
         // Remove all animation/visualization classes
         cell.classList.remove('path', 'truck', 'explored');
+        // Remove truck data attributes
+        cell.removeAttribute('data-truck-id');
+        // Remove truck number overlays
+        const truckNumber = cell.querySelector('.truck-number');
+        if (truckNumber) {
+            truckNumber.remove();
+        }
         
         // Get coordinate label before clearing
         const coord = cell.querySelector('.coord');
@@ -299,8 +310,8 @@ async function handleRunMultiTruck() {
         const endTime = performance.now();
         const executionTime = Math.round(endTime - startTime);
 
-        // Display results
-        displayMultiTruckResults(result, executionTime);
+        // Display results (this will also trigger concurrent animation)
+        await displayMultiTruckResults(result, executionTime);
 
         updateStatus('✅ Multi-truck search completed', 'success');
 
@@ -312,9 +323,9 @@ async function handleRunMultiTruck() {
 }
 
 /**
- * Display multi-truck search results
+ * Display multi-truck search results and animate trucks concurrently
  */
-function displayMultiTruckResults(result, executionTime) {
+async function displayMultiTruckResults(result, executionTime) {
     // Update statistics
     document.getElementById('nodesExpanded').textContent = result.nodesExpanded || 0;
     document.getElementById('pathCost').textContent = result.totalCost || result.cost || 0;
@@ -328,19 +339,58 @@ function displayMultiTruckResults(result, executionTime) {
 
     // Display truck paths
     let pathText = `Multi-Truck Solution (${result.numTrucks || result.truckPaths.length} trucks):\n\n`;
+    
+    // Show selected strategy info if AUTO was used
+    const strategyNames = {
+        'BF': 'Breadth-First Search',
+        'DF': 'Depth-First Search',
+        'ID': 'Iterative Deepening',
+        'UC': 'Uniform Cost Search',
+        'GR1': 'Greedy (Heuristic 1)',
+        'GR2': 'Greedy (Heuristic 2)',
+        'AS1': 'A* (Heuristic 1)',
+        'AS2': 'A* (Heuristic 2)'
+    };
+    
+    if (result.selectedStrategies) {
+        // Per-truck strategies (AUTO_PER_TRUCK)
+        pathText += `🤖 Selected Strategies Per Truck:\n`;
+        for (const [truckIdx, strategy] of Object.entries(result.selectedStrategies)) {
+            const strategyName = strategyNames[strategy] || strategy;
+            pathText += `  Truck ${parseInt(truckIdx) + 1}: ${strategyName} (${strategy})\n`;
+        }
+        pathText += `\n`;
+    } else if (result.selectedStrategy) {
+        // Single strategy (AUTO)
+        const strategyName = strategyNames[result.selectedStrategy] || result.selectedStrategy;
+        pathText += `🤖 Selected Strategy: ${strategyName} (${result.selectedStrategy})\n`;
+    }
+    
     pathText += `Total Cost: ${result.totalCost || result.cost}\n`;
     pathText += `Nodes Expanded: ${result.nodesExpanded}\n\n`;
 
     result.truckPaths.forEach((truckPath, idx) => {
         pathText += `🚚 Truck ${idx + 1}:\n`;
         pathText += `  Home: Store ${truckPath.homeIndex}\n`;
+        if (truckPath.customerIndices && truckPath.customerIndices.length > 0) {
+            pathText += `  Delivers to: Customer ${truckPath.customerIndices.join(', ')}\n`;
+        } else if (truckPath.customerIndex !== undefined) {
+            pathText += `  Delivers to: Customer ${truckPath.customerIndex}\n`;
+        }
         pathText += `  Path: ${truckPath.path.join(' → ')}\n`;
         pathText += `  Cost: ${truckPath.cost}\n\n`;
     });
 
     // Visualize all truck paths on grid
     gridRenderer.render(currentGridData);
-    visualizeMultiTruckPaths(result.truckPaths);
+    
+    // Animate trucks concurrently
+    if (result.truckPaths && result.truckPaths.length > 0) {
+        await pathAnimator.animateMultiTruck(result.truckPaths, currentGridData);
+    } else {
+        // Fallback to static visualization if animation fails
+        visualizeMultiTruckPaths(result.truckPaths);
+    }
 
     document.getElementById('pathDisplay').textContent = pathText;
 }

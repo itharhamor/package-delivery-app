@@ -86,7 +86,9 @@ def test_plan_simple():
         # Simple traffic - all edges cost 1
         traffic = "0,0,1,0,1;0,0,0,1,1;1,0,1,1,1;0,1,1,1,1;1,1,2,1,1;1,1,1,2,1;2,1,2,2,1;1,2,2,2,1"
         
-        result = plan(initialState, traffic, "BF", visualize=False)
+        plan_result = plan(initialState, traffic, "BF", visualize=False)
+        # Handle tuple return (plan_output, selected_strategy)
+        result = plan_result[0] if isinstance(plan_result, tuple) else plan_result
         
         print(f"Result:\n{result}")
         
@@ -135,7 +137,9 @@ def test_plan_multiple_customers():
                     traffic_parts.append(f"{x},{y},{x},{y+1},1")
         traffic = ";".join(traffic_parts)
         
-        result = plan(initialState, traffic, "UC", visualize=False)
+        plan_result = plan(initialState, traffic, "UC", visualize=False)
+        # Handle tuple return (plan_output, selected_strategy)
+        result = plan_result[0] if isinstance(plan_result, tuple) else plan_result
         
         print(f"Result:\n{result}")
         
@@ -176,7 +180,9 @@ def test_plan_with_tunnel():
                     traffic_parts.append(f"{x},{y},{x},{y+1},5")  # High cost
         traffic = ";".join(traffic_parts)
         
-        result = plan(initialState, traffic, "UC", visualize=False)
+        plan_result = plan(initialState, traffic, "UC", visualize=False)
+        # Handle tuple return (plan_output, selected_strategy)
+        result = plan_result[0] if isinstance(plan_result, tuple) else plan_result
         
         print(f"Result:\n{result}")
         
@@ -218,7 +224,9 @@ def test_plan_all_strategies():
         
         for strategy in strategies:
             try:
-                result = plan(initialState, traffic, strategy, visualize=False)
+                plan_result = plan(initialState, traffic, strategy, visualize=False)
+                # Handle tuple return (plan_output, selected_strategy)
+                result = plan_result[0] if isinstance(plan_result, tuple) else plan_result
                 if result and len(result) > 0:
                     print(f"  {strategy:4}: ✓")
                     passed += 1
